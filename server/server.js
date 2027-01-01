@@ -201,7 +201,18 @@ function endWar() { if (!war.active) return; war.active = false;
     text: '⚔️ انتهت حرب الممالك! الفائز: ' + WORLD.KINGDOMS[war.winner].ar +
       ' (🔴' + Math.round(war.scores.red) + ' 🔵' + Math.round(war.scores.blue) + ' 🟡' + Math.round(war.scores.yellow) + ')' });
   saveNow(); }
+function outsideVillage(mapId, x, y) {
+  const map = WORLD.MAPS[mapId];
+  if (!map.buildings || !map.buildings.length) return { x, y };
+  const dx = x - map.village.x, dy = y - map.village.y, d = Math.hypot(dx, dy);
+  const min = map.village.r + 45;
+  if (d >= min) return { x, y };
+  const a = d > 1 ? Math.atan2(dy, dx) : 0;
+  return { x: Math.max(40, Math.min(map.w - 40, map.village.x + Math.cos(a) * min)),
+    y: Math.max(40, Math.min(map.h - 40, map.village.y + Math.sin(a) * min)) };
+}
 function spawnMonster(mapId, type, x, y, pack) {
+  const pos = outsideVillage(mapId, x, y); x = pos.x; y = pos.y;
   const t = WORLD.MONSTERS[type]; const lvl = irnd(t.lvl[0], t.lvl[1]);
   const m = { id: 'm' + (entitySeq++), kind: 'monster', type, map: mapId, x, y, homeX: x, homeY: y, denX: x, denY: y, lvl,
     maxHp: Math.round(t.hp * (1 + (lvl - t.lvl[0]) * 0.12)), hp: 0, atk: t.atk, def: t.def, speed: t.speed,
@@ -534,6 +545,7 @@ setInterval(() => {
     if (m.target && map.solids) { const at = WORLD.collide(map, m.x, m.y); m.x = at.x; m.y = at.y; }
     m.x = Math.max(30, Math.min(map.w - 30, m.x)); m.y = Math.max(30, Math.min(map.h - 30, m.y));
     if (inSafe(m.map, m.x, m.y)) { m.x = m.homeX; m.y = m.homeY; }
+    if (map.buildings.length && Math.hypot(m.x - map.village.x, m.y - map.village.y) < map.village.r + 18 && !m.target) { m.x = m.homeX; m.y = m.homeY; }
   }
   for (const p of players.values()) { const c = p.char, st = charStats(c);
     if (c.dead) { if (now - (c.deadAt || now) > 12000) { const map = WORLD.MAPS[c.map];
@@ -594,7 +606,7 @@ function stopAtWalls(c) { const at = WORLD.collide(WORLD.MAPS[c.map], c.x, c.y);
 function teleportChar(p, mapId, x, y) { const c = p.char; c.map = mapId; c.x = x; c.y = y; stopAtWalls(c);
   p.moveBudget = 160; p.lastMoveAt = Date.now(); save(); }
 function nearBuilding(c, type) { const map = WORLD.MAPS[c.map]; return map.buildings.some(b => { if (b.type !== type) return false;
-    const door = WORLD.doorOf(b); return Math.hypot(c.x - door.x, c.y - door.y) < 240; }); }
+    const door = WORLD.doorOf(b); return Math.hypot(c.x - door.x, c.y - door.y) < (b.door ? 240 : 285); }); }
 function nearAnyShop(c) { return ['blacksmith','warehouse','general','stable','potions','armor'].some(t => nearBuilding(c, t)); }
 function nearWater(c) { const map = WORLD.MAPS[c.map];
   return map.docks.some(d => Math.hypot(c.x - d.x, c.y - d.y) < 170) || map.waters.some(w => w.type !== 'river' && w.type !== 'waterfall' && Math.hypot(c.x - w.x, c.y - w.y) < Math.max(w.rx, w.ry) + 90); }
@@ -1268,7 +1280,7 @@ const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css
 const CLIENT_ASSETS = ['client/index.html', 'client/game.js', 'client/details.js', 'client/style.css', 'client/details.css', 'client/steamdeck.js', 'client/steamdeck.css', 'client/oled.js', 'client/oled.css', 'client/graphics.js', 'client/graphics.css', 'client/three.min.js', 'client/three3d.js', 'client/world3d.js', 'client/three3d.css', 'client/manifest.webmanifest',
   ...['village.glb', 'nature.glb', 'bark-oak.webp', 'bark-pine.webp', 'leaf-oak.webp', 'leaf-pine.webp'].map(f => 'client/assets/world/' + f),
   'client/icon.svg', 'client/icon-192.png', 'client/icon-512.png', 'client/sw.js', 'shared/world.js', 'shared/details.js', 'shared/version.js'];
-const MAP_SINCE = '3.1.0'; // first version that knows the current map coordinates
+const MAP_SINCE = '3.3.0'; // first version that knows the current map coordinates
 function cmpVersion(a, b) { const pa = String(a).split('.').map(Number), pb = String(b).split('.').map(Number);
   for (let i = 0; i < 3; i++) { if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0); } return 0; }
 function currentUpdate() { // published update wins; never below the code version

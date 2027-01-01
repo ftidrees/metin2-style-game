@@ -21,7 +21,7 @@
   function saveSettings() { try { localStorage.setItem('rk_settings', JSON.stringify(settings)); } catch (e) {}
     dispatchEvent(new CustomEvent('rk-settings')); }
   function qualityCap() { // battery saver pins render scale to 1x (Deck native is 1x anyway)
-    return settings.batterySaver ? 1 : settings.quality === 'low' ? 1 : settings.quality === 'medium' ? 1.5 : 2;
+    return settings.batterySaver ? 1 : settings.quality === 'low' ? 1 : settings.quality === 'medium' ? 1.5 : settings.quality === 'ultra' ? 2.5 : 2;
   }
   function applyQuality() {
     try { DPR = Math.min(qualityCap(), devicePixelRatio || 1); canvas.width = W * DPR; canvas.height = H * DPR; } catch (e) {}
@@ -394,7 +394,8 @@
     box.innerHTML = '<h3>⚙️ الإعدادات</h3>' +
       '<label>جودة الرسوم <select id="setQuality">' +
       '<option value="low">منخفضة (بطارية)</option><option value="medium">متوسطة</option>' +
-      '<option value="high">عالية</option></select></label>' +
+       '<option value="high">عالية (Upscale)</option><option value="ultra">فائقة Ultra (تلفزيون/PC)</option></select></label>' +
+      '<p class="sub">العالية Extra Upscale ترفع دقة الرسم الداخلية حتى 1.45× بحد آمن للأداء، وUltra حتى 1.9× للتلفزيون والكمبيوتر القوي. على ROG Ally جرّب العالية أولًا، وخفّض لمتوسطة إذا لاحظت هبوط إطارات بالقرية الموسعة.</p>' +
       '<h3>🎮 Steam Deck والأداء</h3>' +
       '<p class="sub" id="deckInfo"></p>' +
       '<label>وضع Steam Deck <select id="setDeckMode">' +

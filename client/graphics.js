@@ -1050,18 +1050,21 @@
         ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
         ctx.fillStyle = groundPattern(map.terrain, 'plaza'); ctx.fillRect(x, y, w, h); ctx.restore();
         ctx.strokeStyle = 'rgba(90,64,36,.55)'; ctx.lineWidth = 4; ctx.strokeRect(x, y, w, h); };
-      street(v.x - 78, v.y - v.r, 156, v.r * 2);
-      street(v.x - v.r, v.y - 68, v.r * 2, 136);
+      street(v.x - 112, v.y - v.r, 224, v.r * 2);
+      street(v.x - v.r, v.y - 102, v.r * 2, 204);
+      if (!map.scaled) { // ring road of the compact villages
+        ctx.strokeStyle = pal.plazaLine; ctx.lineWidth = 118;
+        ctx.beginPath(); ctx.arc(v.x, v.y, v.r * 0.69, 0, 7); ctx.stroke(); }
       // plaza medallion rings + kingdom emblem
       ctx.save();
-      ctx.beginPath(); ctx.arc(v.x, v.y, 258, 0, 7); ctx.clip();
+      ctx.beginPath(); ctx.arc(v.x, v.y, map.safe.r * 1.18, 0, 7); ctx.clip();
       ctx.fillStyle = groundPattern(map.terrain, 'plaza');
-      ctx.fillRect(v.x - 258, v.y - 258, 516, 516); ctx.restore();
-      [258, 196, 128].forEach((r, i) => {
+      ctx.fillRect(v.x - map.safe.r * 1.18, v.y - map.safe.r * 1.18, map.safe.r * 2.36, map.safe.r * 2.36); ctx.restore();
+      [map.safe.r * 1.18, map.safe.r * 0.82, map.safe.r * 0.52].forEach((r, i) => {
         ctx.strokeStyle = i === 1 ? king.color : pal.plazaLine; ctx.lineWidth = i === 1 ? 7 : 5;
         ctx.beginPath(); ctx.arc(v.x, v.y, r, 0, 7); ctx.stroke(); });
       ctx.fillStyle = king.color; ctx.globalAlpha = 0.16;
-      ctx.beginPath(); ctx.arc(v.x, v.y, 124, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+      ctx.beginPath(); ctx.arc(v.x, v.y, map.safe.r * 0.5, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
       text('🏯', v.x, v.y + 30, '64px system-ui', king.color);
     }
     for (const road of map.roads || []) { // full-scale maps: dirt roads through the fields

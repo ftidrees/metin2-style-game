@@ -348,25 +348,35 @@
   function caveFee(level) { return 10 + Math.floor(Math.max(1, +level || 1) / 2); }
   function warehouseExpandCost(capacity) { return 250 * (1 + Math.max(0, Math.floor((capacity - ECONOMY.warehouseBaseSlots) / 10))); }
   function buildings(cx, cy, s) {
+    // Expanded village districts (v3.2): services form a wide inner ring around
+    // a much larger plaza; residential houses occupy outer east/west/north/south
+    // quarters. Starter maps use s=1 (1720-unit village diameter); second maps
+    // reuse the same readable districts at s=0.82.
+    const B = (type, x, y, w, h) => ({ type, x: cx + x * s, y: cy + y * s, w: Math.round(w * Math.min(1, s + 0.08)), h: Math.round(h * Math.min(1, s + 0.08)) });
     return [
-      { type: 'blacksmith', x: cx - 330 * s, y: cy - 210 * s, w: 150, h: 110 },
-      { type: 'warehouse', x: cx + 330 * s, y: cy - 210 * s, w: 150, h: 110 },
-      { type: 'general', x: cx - 360 * s, y: cy + 40 * s, w: 150, h: 110 },
-      { type: 'armor', x: cx + 360 * s, y: cy + 40 * s, w: 150, h: 110 },
-      { type: 'potions', x: cx - 240 * s, y: cy + 300 * s, w: 140, h: 105 },
-      { type: 'stable', x: cx + 240 * s, y: cy + 300 * s, w: 170, h: 115 },
-      { type: 'house', x: cx - 520 * s, y: cy - 330 * s, w: 130, h: 100 },
-      { type: 'house', x: cx + 520 * s, y: cy - 330 * s, w: 130, h: 100 },
-      { type: 'house', x: cx - 560 * s, y: cy + 260 * s, w: 130, h: 100 },
-      { type: 'house', x: cx + 560 * s, y: cy + 260 * s, w: 130, h: 100 },
+      B('blacksmith', -470, -300, 175, 128),
+      B('warehouse', 470, -300, 175, 128),
+      B('general', -585, 35, 175, 128),
+      B('armor', 585, 35, 175, 128),
+      B('potions', -375, 445, 165, 122),
+      B('stable', 375, 445, 195, 132),
+      // north residential quarter
+      B('house', -760, -500, 145, 110), B('house', -500, -575, 135, 104),
+      B('house', 500, -575, 135, 104), B('house', 760, -500, 145, 110),
+      // east / west residential quarters
+      B('house', -790, -150, 140, 106), B('house', 790, -150, 140, 106),
+      B('house', -800, 245, 145, 110), B('house', 800, 245, 145, 110),
+      // south garden quarter (kept clear of the river on starter maps)
+      B('house', -650, 560, 140, 106), B('house', 650, 560, 140, 106),
+      B('house', -190, 625, 132, 100), B('house', 190, 625, 132, 100),
     ];
   }
   const MAPS = {
     map1: {
       id: 'map1', ar: 'حقول المملكة الحمراء', levels: '1-20', w: 2600, h: 2600,
-      village: { x: 1300, y: 1300, r: 620 }, safe: { x: 1300, y: 1300, r: 230 },
-      spawn: { x: 1300, y: 1420 },
-      gates: [{ ar: 'البوابة الشمالية', x: 1300, y: 680 }, { ar: 'البوابة الجنوبية', x: 1300, y: 1920 }],
+      village: { x: 1300, y: 1300, r: 860 }, safe: { x: 1300, y: 1300, r: 360 },
+      spawn: { x: 1300, y: 1490 },
+      gates: [{ ar: 'البوابة الشمالية', x: 1300, y: 465 }, { ar: 'البوابة الجنوبية', x: 1300, y: 1975 }],
       buildings: buildings(1300, 1300, 1),
       waters: [
         { type: 'river', pts: [[0, 2050], [500, 1980], [950, 2080], [1300, 2000], [1750, 2100], [2200, 2020], [2600, 2080]], width: 90 },
@@ -378,8 +388,8 @@
       ],
       bridges: [{ x: 1300, y: 2010, w: 90, h: 170 }, { x: 620, y: 2010, w: 80, h: 160 }],
       docks: [{ x: 430, y: 650 }, { x: 2180, y: 760 }, { x: 1300, y: 1930 }, { x: 520, y: 1745 }],
-      campfires: [{ x: 1450, y: 1450 }, { x: 500, y: 760 }, { x: 2100, y: 860 }],
-      stones: [{ x: 650, y: 950 }, { x: 1950, y: 1000 }, { x: 800, y: 1800 }, { x: 1850, y: 1750 }, { x: 1300, y: 380 }],
+      campfires: [{ x: 1610, y: 1585 }, { x: 500, y: 760 }, { x: 2100, y: 860 }],
+      stones: [{ x: 415, y: 805 }, { x: 2190, y: 835 }, { x: 600, y: 1910 }, { x: 2055, y: 1905 }, { x: 1300, y: 350 }],
       portal: { x: 1300, y: 240, ar: 'طريق الخريطة الثانية (لفل 20-35)', to: 'map2', tx: 1300, ty: 2260 },
       spawns: [
         { type: 'dog', count: 14, area: [250, 800, 2350, 1150] }, { type: 'dog', count: 10, area: [250, 1500, 2350, 1900] },
@@ -391,10 +401,10 @@
     },
     map2: {
       id: 'map2', ar: 'غابات المملكة الحمراء العميقة', levels: '20-35', w: 2600, h: 2600,
-      village: { x: 1300, y: 2050, r: 520 }, safe: { x: 1300, y: 2050, r: 210 },
-      spawn: { x: 1300, y: 2160 },
-      gates: [{ ar: 'بوابة القرية الثانية', x: 1300, y: 1530 }],
-      buildings: buildings(1300, 2050, 0.85),
+      village: { x: 1300, y: 1980, r: 705 }, safe: { x: 1300, y: 1980, r: 295 },
+      spawn: { x: 1300, y: 2135 },
+      gates: [{ ar: 'بوابة القرية الثانية', x: 1300, y: 1295 }],
+      buildings: buildings(1300, 1980, 0.82),
       waters: [
         { type: 'river', pts: [[0, 900], [600, 820], [1200, 930], [1800, 850], [2600, 920]], width: 80 },
         { type: 'lake', x: 480, y: 1300, rx: 240, ry: 160 }, { type: 'pond', x: 2150, y: 1250, rx: 150, ry: 100 },
@@ -402,7 +412,7 @@
       ],
       bridges: [{ x: 1300, y: 900, w: 90, h: 170 }],
       docks: [{ x: 480, y: 1470 }, { x: 1300, y: 1010 }],
-      campfires: [{ x: 1450, y: 2180 }, { x: 600, y: 1550 }],
+      campfires: [{ x: 1560, y: 2110 }, { x: 600, y: 1550 }],
       stones: [{ x: 600, y: 650 }, { x: 2000, y: 620 }, { x: 1300, y: 520 }, { x: 350, y: 1750 }, { x: 2250, y: 1700 }],
       portal: { x: 1300, y: 2420, ar: 'العودة للخريطة الأولى', to: 'map1', tx: 1300, ty: 360 },
       cave: { x: 1300, y: 180, ar: 'مدخل الكهف' },
@@ -443,8 +453,8 @@
       { type: 'waterfall', x: 2180, y: 320 },
     ],
     docks: [{ x: 430, y: 675 }, { x: 2180, y: 775 }, { x: 1300, y: 1930 }, { x: 520, y: 1745 }],
-    campfires: [{ x: 1450, y: 1450 }, { x: 500, y: 790 }, { x: 2100, y: 900 }],
-    stones: [{ x: 680, y: 930 }, { x: 1920, y: 1020 }, { x: 820, y: 1780 }, { x: 1820, y: 1730 }, { x: 1300, y: 380 }],
+    campfires: [{ x: 1610, y: 1585 }, { x: 500, y: 790 }, { x: 2100, y: 900 }],
+    stones: [{ x: 405, y: 825 }, { x: 2205, y: 855 }, { x: 615, y: 1920 }, { x: 2035, y: 1895 }, { x: 1300, y: 350 }],
     portal: { x: 1300, y: 240, ar: 'طريق غابات الصنوبر (لفل 20-35)', to: 'blue2', tx: 1300, ty: 2260 },
     spawns: [
       { type: 'snowdog', count: 14, area: [250, 800, 2350, 1150] }, { type: 'snowdog', count: 10, area: [250, 1500, 2350, 1900] },
@@ -462,7 +472,7 @@
       { type: 'waterfall', x: 480, y: 1060 },
     ],
     docks: [{ x: 480, y: 1490 }, { x: 1300, y: 1010 }],
-    campfires: [{ x: 1450, y: 2180 }, { x: 620, y: 1560 }],
+    campfires: [{ x: 1560, y: 2110 }, { x: 620, y: 1560 }],
     stones: [{ x: 620, y: 640 }, { x: 1980, y: 630 }, { x: 1300, y: 520 }, { x: 360, y: 1740 }, { x: 2240, y: 1690 }],
     portal: { x: 1300, y: 2420, ar: 'العودة لثلوج المملكة الزرقاء', to: 'blue1', tx: 1300, ty: 360 },
     cave: { x: 1300, y: 180, ar: 'مدخل كهف الجليد' },
@@ -484,8 +494,8 @@
       { type: 'waterfall', x: 2180, y: 335 },
     ],
     docks: [{ x: 430, y: 670 }, { x: 2180, y: 765 }, { x: 1300, y: 1930 }, { x: 520, y: 1740 }],
-    campfires: [{ x: 1450, y: 1450 }, { x: 510, y: 780 }, { x: 2110, y: 890 }],
-    stones: [{ x: 660, y: 940 }, { x: 1940, y: 1010 }, { x: 810, y: 1790 }, { x: 1840, y: 1740 }, { x: 1300, y: 380 }],
+    campfires: [{ x: 1610, y: 1585 }, { x: 510, y: 780 }, { x: 2110, y: 890 }],
+    stones: [{ x: 425, y: 815 }, { x: 2185, y: 845 }, { x: 605, y: 1915 }, { x: 2045, y: 1900 }, { x: 1300, y: 350 }],
     portal: { x: 1300, y: 240, ar: 'طريق الكثبان العميقة (لفل 20-35)', to: 'yellow2', tx: 1300, ty: 2260 },
     spawns: [
       { type: 'jackal', count: 14, area: [250, 800, 2350, 1150] }, { type: 'jackal', count: 10, area: [250, 1500, 2350, 1900] },
@@ -503,7 +513,7 @@
       { type: 'waterfall', x: 480, y: 1075 },
     ],
     docks: [{ x: 480, y: 1495 }, { x: 1300, y: 1010 }],
-    campfires: [{ x: 1450, y: 2180 }, { x: 610, y: 1555 }],
+    campfires: [{ x: 1560, y: 2110 }, { x: 610, y: 1555 }],
     stones: [{ x: 610, y: 645 }, { x: 1990, y: 625 }, { x: 1300, y: 520 }, { x: 355, y: 1745 }, { x: 2245, y: 1695 }],
     portal: { x: 1300, y: 2420, ar: 'العودة لكثبان المملكة الصفراء', to: 'yellow1', tx: 1300, ty: 360 },
     cave: { x: 1300, y: 180, ar: 'مدخل مغارة الكثبان' },
@@ -641,7 +651,7 @@
     blue1: [['map1', '🔴 إلى المملكة الحمراء', 900], ['yellow1', '🟡 إلى المملكة الصفراء', 1700]],
     yellow1: [['map1', '🔴 إلى المملكة الحمراء', 900], ['blue1', '🔵 إلى المملكة الزرقاء', 1700]] };
   for (const [from, list] of Object.entries(TRAVEL))
-    MAPS[from].travel = list.map(([to, ar, x]) => ({ x, y: 1080, ar, to, tx: MAPS[to].spawn.x, ty: MAPS[to].spawn.y }))
+    MAPS[from].travel = list.map(([to, ar, x]) => ({ x, y: 1175, ar, to, tx: MAPS[to].spawn.x, ty: MAPS[to].spawn.y }))
       .concat([{ x: 1300, y: 900, ar: '⚔️ ساحة حرب الممالك', to: 'war', tx: 1300, ty: 2250 }]);
   [at(-10, 54), at(10, 54), at(-7, -54)].forEach((p, i) => Object.assign(MAPS.map1.travel[i], p));
   MAPS.war = { id: 'war', ar: 'ساحة حرب الممالك', levels: 'حرب', w: 2600, h: 2600, kingdom: 'red', terrain: 'green', warGround: true,
