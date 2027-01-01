@@ -67,9 +67,11 @@
   // NPCs present on a map: guide at plaza, one per service building, fisher at first dock.
   function npcsForMap(map) {
     if (!map || map.warGround || map.caveInterior) return [];
-    const out = [{ id: 'guide', x: map.safe.x + 60, y: map.safe.y - 40 }];
+    const out = [map.scaled ? { id: 'guide', x: map.spawn.x + 130, y: map.spawn.y - 230 } : { id: 'guide', x: map.safe.x + 60, y: map.safe.y - 40 }];
     for (const b of map.buildings || []) if (NPC_ROLES[b.type])
-      out.push({ id: b.type, x: b.x + b.w / 2 - 30, y: b.y + b.h / 2 + 26 });
+      out.push(Object.assign({ id: b.type }, b.door // beside the door, or the front corner on compact maps
+        ? { x: Math.round(b.door.x + Math.cos(b.face) * 120), y: Math.round(b.door.y - Math.sin(b.face) * 120), face: b.face }
+        : { x: b.x + b.w / 2 - 30, y: b.y + b.h / 2 + 26 }));
     if (map.docks && map.docks[0]) out.push({ id: 'fisher', x: map.docks[0].x + 70, y: map.docks[0].y + 10 });
     return out.map(n => Object.assign(n, { icon: NPC_ROLES[n.id].icon, role: NPC_ROLES[n.id].role,
       name: NPC_ROLES[n.id].names[map.kingdom || 'red'] || NPC_ROLES[n.id].role }));
@@ -77,10 +79,11 @@
 
   // ---------- named places (signposts + "entered area" toast + minimap labels) ----------
   const PLACES = {
-    map1: [ { ar: 'ساحة القرية الحمراء', x: 1300, y: 1300, r: 300 }, { ar: 'بحيرة الفجر', x: 430, y: 480, r: 330 },
-      { ar: 'بحيرة الشلال', x: 2180, y: 560, r: 360 }, { ar: 'حقول الذئاب', x: 600, y: 600, r: 520 },
-      { ar: 'مراعي الخنازير', x: 2000, y: 600, r: 520 }, { ar: 'غابة الدببة', x: 550, y: 1900, r: 560 },
-      { ar: 'معسكر قطاع الطرق', x: 2050, y: 1850, r: 560 }, { ar: 'نهر الحقول', x: 1300, y: 2030, r: 420 } ],
+    map1: [ { ar: 'ساحة القرية الحمراء', x: 8000, y: 8000, r: 1750 }, { ar: 'بحيرة الفجر', x: 2834, y: 3086, r: 1900 },
+      { ar: 'بحيرة الشلال', x: 13292, y: 3464, r: 2000 }, { ar: 'حقول الذئاب', x: 1700, y: 5700, r: 2300 },
+      { ar: 'مراعي الخنازير', x: 14300, y: 5800, r: 2300 }, { ar: 'غابة الدببة', x: 3400, y: 14300, r: 3000 },
+      { ar: 'معسكر قطاع الطرق', x: 12200, y: 14200, r: 2800 }, { ar: 'نهر الحقول', x: 8300, y: 12750, r: 900 },
+      { ar: 'ممر الذئاب السوداء', x: 7600, y: 1700, r: 1700 } ],
     map2: [ { ar: 'القرية الثانية', x: 1300, y: 2050, r: 330 }, { ar: 'ممر النمور', x: 1300, y: 1250, r: 620 },
       { ar: 'وكر زعيم القطاع', x: 2000, y: 700, r: 560 }, { ar: 'أرض العمالقة', x: 650, y: 550, r: 560 },
       { ar: 'مدخل الكهف', x: 1300, y: 260, r: 330 } ],

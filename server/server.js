@@ -21,6 +21,11 @@ try { const loaded = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
   if (!db.economy.bySource) db.economy.bySource = {}; if (!db.economy.bySink) db.economy.bySink = {};
   if (!Array.isArray(db.adminAudit)) db.adminAudit = [];
 } catch (e) {}
+// A redrawn map has new coordinates: characters saved on the old drawing wake up at its village.
+db.mapRev = db.mapRev || {};
+for (const m of Object.values(WORLD.MAPS)) if (m.rev && (db.mapRev[m.id] || 1) < m.rev) {
+  for (const c of Object.values(db.characters)) if (c.map === m.id) { c.x = m.spawn.x; c.y = m.spawn.y; }
+  db.mapRev[m.id] = m.rev; }
 let saveTimer = null, lastBackupAt = 0;
 function backupDb(force) { const now = Date.now();
   if (!force && now - lastBackupAt < 10 * 60 * 1000) return; lastBackupAt = now;
@@ -198,7 +203,7 @@ function endWar() { if (!war.active) return; war.active = false;
   saveNow(); }
 function spawnMonster(mapId, type, x, y, pack) {
   const t = WORLD.MONSTERS[type]; const lvl = irnd(t.lvl[0], t.lvl[1]);
-  const m = { id: 'm' + (entitySeq++), kind: 'monster', type, map: mapId, x, y, homeX: x, homeY: y, lvl,
+  const m = { id: 'm' + (entitySeq++), kind: 'monster', type, map: mapId, x, y, homeX: x, homeY: y, denX: x, denY: y, lvl,
     maxHp: Math.round(t.hp * (1 + (lvl - t.lvl[0]) * 0.12)), hp: 0, atk: t.atk, def: t.def, speed: t.speed,
     flying: !!t.flying, target: null, atkCd: 0, slowUntil: 0, slowMult: 1, wanderT: rnd(0, 3), tx: x, ty: y, contributors: {},
     pack: pack || null, kbX: 0, kbY: 0, phase: 0, bossCastAt: 0, bossCast: null, calledHelp: false };
@@ -379,7 +384,9 @@ function killMonster(m, killer) {
     if (gold > 0) send(killer.ws, { t: 'event', kind: 'gold', amount: gold });
     if (Math.random() < (t.meat || 0)) addItem(killer.char, { id: uid(), kind: 'meat', ar: 'لحم', qty: 1 });
     dropLoot(m.map, m.x, m.y, m.lvl, killer); if (t.boss) { dropLoot(m.map, m.x, m.y, m.lvl, killer); dropLoot(m.map, m.x, m.y, m.lvl, killer); } }
-  setTimeout(() => { if (![...monsters.values()].some(x => x.id === m.id)) spawnMonster(m.map, m.type, m.homeX + rnd(-120, 120), m.homeY + rnd(-120, 120)); }, t.boss ? 10 * 60 * 1000 : 12000);
+  setTimeout(() => { if (![...monsters.values()].some(x => x.id === m.id)) {
+    const back = spawnMonster(m.map, m.type, m.denX + rnd(-120, 120), m.denY + rnd(-120, 120), m.pack); // a pack regroups at its own den
+    back.denX = m.denX; back.denY = m.denY; } }, t.boss ? 10 * 60 * 1000 : 12000);
   save();
 }
 function damagePlayer(p, raw, sourceName) {
@@ -524,6 +531,7 @@ setInterval(() => {
       if (inSafe(m.map, target.char.x, target.char.y)) m.target = null;
     } else { m.wanderT -= 0.1; if (m.wanderT <= 0) { m.wanderT = rnd(2, 5); m.tx = m.homeX + rnd(-180, 180); m.ty = m.homeY + rnd(-180, 180); }
       const d = Math.hypot(m.tx - m.x, m.ty - m.y); if (d > 8) { m.x += (m.tx - m.x) / d * speed * 0.35; m.y += (m.ty - m.y) / d * speed * 0.35; } }
+    if (m.target && map.solids) { const at = WORLD.collide(map, m.x, m.y); m.x = at.x; m.y = at.y; }
     m.x = Math.max(30, Math.min(map.w - 30, m.x)); m.y = Math.max(30, Math.min(map.h - 30, m.y));
     if (inSafe(m.map, m.x, m.y)) { m.x = m.homeX; m.y = m.homeY; }
   }
@@ -550,7 +558,7 @@ function publicChar(c) { const st = charStats(c); return { id: c.id, name: c.nam
     weaponRarity: c.equipment && c.equipment.weapon ? c.equipment.weapon.rarity : null,
     armorRarity: c.equipment && c.equipment.armor ? c.equipment.armor.rarity : null }; }
 function sendState(p) {
-  const c = p.char;
+  const c = p.char, view = WORLD.MAPS[c.map].view || 0;
   send(p.ws, { t: 'state', you: Object.assign(publicChar(c), { xp: c.xp, xpNeed: c.level * 120, gold: c.gold, mp: Math.round(c.mp), maxMp: charStats(c).maxMp, hunger: Math.round(c.hunger), inventory: c.inventory, equipment: c.equipment, warehouse: c.warehouse, friends: c.friends, horse: c.horse, horseProg: horseProg(c), flyingOwned: c.flyingOwned, buffs: c.buffs, dead: !!c.dead, admin: !!p.admin,
       warehouseCapacity: c.warehouseCapacity || WORLD.ECONOMY.warehouseBaseSlots,
       talents: normalizeTalents(c), talentSpent: talentSpent(c),
@@ -568,7 +576,9 @@ function sendState(p) {
     players: [...players.values()].filter(q => q.char.map === c.map &&
       (q === p || !(q.char.stealthUntil > Date.now()) || q.char.kingdom === c.kingdom || (c.party && q.char.party === c.party)))
       .map(q => publicChar(q.char)),
-    monsters: [...monsters.values()].filter(m => m.map === c.map).map(m => ({ id: m.id, type: m.type, x: Math.round(m.x), y: Math.round(m.y), hp: Math.max(0, Math.round(m.hp)), maxHp: m.maxHp, lvl: m.lvl, flying: m.flying, phase: m.phase || 0, boss: !!WORLD.MONSTERS[m.type].boss, aggro: !!m.target })),
+    // on a full-scale map only the monsters around the player are sent (map.view)
+    monsters: [...monsters.values()].filter(m => m.map === c.map && (!view || m.target === p ||
+      (Math.abs(m.x - c.x) < view && Math.abs(m.y - c.y) < view))).map(m => ({ id: m.id, type: m.type, x: Math.round(m.x), y: Math.round(m.y), hp: Math.max(0, Math.round(m.hp)), maxHp: m.maxHp, lvl: m.lvl, flying: m.flying, phase: m.phase || 0, boss: !!WORLD.MONSTERS[m.type].boss, aggro: !!m.target })),
     stones: [...stones.values()].filter(s => s.map === c.map).map(s => ({ id: s.id, x: s.x, y: s.y, hp: Math.max(0, Math.round(s.hp)), maxHp: s.maxHp, lvl: s.lvl })),
     drops: [...drops.values()].filter(d => d.map === c.map).map(d => ({ id: d.id, x: Math.round(d.x), y: Math.round(d.y), rarity: d.item.rarity || null, ar: d.item.ar })) });
 }
@@ -580,9 +590,11 @@ function findEntity(p, id) { // same-map only: no cross-map attacks
   for (const q of players.values()) if (q.char.id === id && q !== p && q.char.map === p.char.map) return Object.assign(q, { kind: 'player' });
   return null;
 }
-function teleportChar(p, mapId, x, y) { const c = p.char; c.map = mapId; c.x = x; c.y = y;
+function stopAtWalls(c) { const at = WORLD.collide(WORLD.MAPS[c.map], c.x, c.y); c.x = at.x; c.y = at.y; }
+function teleportChar(p, mapId, x, y) { const c = p.char; c.map = mapId; c.x = x; c.y = y; stopAtWalls(c);
   p.moveBudget = 160; p.lastMoveAt = Date.now(); save(); }
-function nearBuilding(c, type) { const map = WORLD.MAPS[c.map]; return map.buildings.some(b => b.type === type && Math.hypot(c.x - b.x, c.y - (b.y + b.h / 2)) < 240); }
+function nearBuilding(c, type) { const map = WORLD.MAPS[c.map]; return map.buildings.some(b => { if (b.type !== type) return false;
+    const door = WORLD.doorOf(b); return Math.hypot(c.x - door.x, c.y - door.y) < 240; }); }
 function nearAnyShop(c) { return ['blacksmith','warehouse','general','stable','potions','armor'].some(t => nearBuilding(c, t)); }
 function nearWater(c) { const map = WORLD.MAPS[c.map];
   return map.docks.some(d => Math.hypot(c.x - d.x, c.y - d.y) < 170) || map.waters.some(w => w.type !== 'river' && w.type !== 'waterfall' && Math.hypot(c.x - w.x, c.y - w.y) < Math.max(w.rx, w.ry) + 90); }
@@ -606,6 +618,7 @@ function handle(p, msg) {
       if (d > step + 220) { p.speedViolations = (p.speedViolations || 0) + 1;
         if (p.speedViolations % 20 === 0) console.log('speed violation', c.name, p.speedViolations); }
       if (d > 0) { c.x += dx / d * step; c.y += dy / d * step; p.lastDir = { x: dx / d, y: dy / d }; }
+      stopAtWalls(c);
       c.x = Math.max(25, Math.min(map.w - 25, c.x)); c.y = Math.max(25, Math.min(map.h - 25, c.y));
       if (c.mounted && step > 0) gainHorseXp(p, step);
       break; }
@@ -671,7 +684,7 @@ function handle(p, msg) {
       if (sk.blink) { const map = WORLD.MAPS[c.map];
         let a = Math.atan2((msg.y || c.y) - c.y, (msg.x || c.x) - c.x); if (sk.blinkBack) a += Math.PI;
         c.x = Math.max(25, Math.min(map.w - 25, c.x + Math.cos(a) * sk.range));
-        c.y = Math.max(25, Math.min(map.h - 25, c.y + Math.sin(a) * sk.range));
+        c.y = Math.max(25, Math.min(map.h - 25, c.y + Math.sin(a) * sk.range)); stopAtWalls(c);
         p.lastMoveAt = now; broadcastMap(c.map, { t: 'fx', kind: 'blink', x: c.x, y: c.y }); break; }
       if (c.stealthUntil > now) c.stealthUntil = 0;
       const unarmedSk = isUnarmed(c);
@@ -714,7 +727,7 @@ function handle(p, msg) {
       const map = WORLD.MAPS[c.map];
       const fromX = c.x, fromY = c.y;
       c.x = Math.max(25, Math.min(map.w - 25, c.x + dir.x * dash.distance));
-      c.y = Math.max(25, Math.min(map.h - 25, c.y + dir.y * dash.distance));
+      c.y = Math.max(25, Math.min(map.h - 25, c.y + dir.y * dash.distance)); stopAtWalls(c);
       c.mp -= dash.mp; p.dashCd = now + dash.cdMs;
       p.moveBudget = 0; p.lastMoveAt = now; p.lastDir = dir; // no speed chaining after dash
       broadcastMap(c.map, { t: 'fx', kind: 'dash', icon: dash.icon, move: dash.ar,
@@ -728,7 +741,7 @@ function handle(p, msg) {
       p.horseJumpCd = now + cd; const dir = p.lastDir || { x: 0, y: -1 };
       const map = WORLD.MAPS[c.map]; const leap = 200 + lvl * 22 + (h && h.skill === 'jump' ? 90 : 0);
       c.x = Math.max(25, Math.min(map.w - 25, c.x + dir.x * leap));
-      c.y = Math.max(25, Math.min(map.h - 25, c.y + dir.y * leap));
+      c.y = Math.max(25, Math.min(map.h - 25, c.y + dir.y * leap)); stopAtWalls(c);
       p.lastMoveAt = now; gainHorseXp(p, leap * 2);
       broadcastMap(c.map, { t: 'fx', kind: 'blink', x: c.x, y: c.y, icon: '🐴' }); break; }
     case 'npcTalk': { const npc = DETAILS.npcsForMap(WORLD.MAPS[c.map])
@@ -757,7 +770,8 @@ function handle(p, msg) {
     case 'portal': { const portal = WORLD.MAPS[c.map].portal;
       if (Math.hypot(c.x - portal.x, c.y - portal.y) < 220) {
         const to = portal.home ? WORLD.KINGDOMS[c.kingdom].maps[0] : portal.to;
-        teleportChar(p, to, portal.tx, portal.ty);
+        const home = WORLD.MAPS[to].spawn; // the war ground sends every kingdom to its own village
+        teleportChar(p, to, portal.home ? home.x : portal.tx, portal.home ? home.y : portal.ty);
         send(p.ws, { t: 'event', kind: 'system', text: WORLD.MAPS[c.map].ar }); }
       else send(p.ws, { t: 'event', kind: 'system', text: 'اقترب من البوابة أولًا (E).' }); break; }
     case 'travel': { const list = WORLD.MAPS[c.map].travel || []; const t = list[msg.index];
@@ -1249,10 +1263,12 @@ function readBody(req) { return new Promise(r => { let b = '', tooLarge = false;
   req.on('data', d => { if (b.length <= MAX_BODY) b += d; if (b.length > MAX_BODY) tooLarge = true; });
   req.on('end', () => { if (tooLarge) return r({ __tooLarge: true }); try { r(JSON.parse(b || '{}')); } catch (e) { r({}); } });
   req.on('error', () => r({ __tooLarge: tooLarge })); }); }
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml' };
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.glb': 'model/gltf-binary' };
 // ---------- game updates ----------
-const CLIENT_ASSETS = ['client/index.html', 'client/game.js', 'client/details.js', 'client/style.css', 'client/details.css', 'client/steamdeck.js', 'client/steamdeck.css', 'client/oled.js', 'client/oled.css', 'client/graphics.js', 'client/graphics.css', 'client/three.min.js', 'client/three3d.js', 'client/three3d.css', 'client/manifest.webmanifest',
+const CLIENT_ASSETS = ['client/index.html', 'client/game.js', 'client/details.js', 'client/style.css', 'client/details.css', 'client/steamdeck.js', 'client/steamdeck.css', 'client/oled.js', 'client/oled.css', 'client/graphics.js', 'client/graphics.css', 'client/three.min.js', 'client/three3d.js', 'client/world3d.js', 'client/three3d.css', 'client/manifest.webmanifest',
+  ...['village.glb', 'nature.glb', 'bark-oak.webp', 'bark-pine.webp', 'leaf-oak.webp', 'leaf-pine.webp'].map(f => 'client/assets/world/' + f),
   'client/icon.svg', 'client/icon-192.png', 'client/icon-512.png', 'client/sw.js', 'shared/world.js', 'shared/details.js', 'shared/version.js'];
+const MAP_SINCE = '3.1.0'; // first version that knows the current map coordinates
 function cmpVersion(a, b) { const pa = String(a).split('.').map(Number), pb = String(b).split('.').map(Number);
   for (let i = 0; i < 3; i++) { if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0); } return 0; }
 function currentUpdate() { // published update wins; never below the code version
@@ -1264,9 +1280,13 @@ function currentUpdate() { // published update wins; never below the code versio
   let minVersion = /^\d+\.\d+\.\d+$/.test(u.minVersion || '') && cmpVersion(u.minVersion, '0.0.0') > 0 ? u.minVersion : null;
   if (minVersion && cmpVersion(minVersion, base.version) > 0) minVersion = base.version;
   return Object.assign(base, { minVersion }); }
+const hashCache = new Map(); // file -> { stamp, hash }: the models are too big to hash on every version check
 function assetHashes() { const out = {};
-  for (const f of CLIENT_ASSETS) { try { out['/' + f.replace('client/', '')] =
-    crypto.createHash('sha256').update(fs.readFileSync(path.join(ROOT, f))).digest('hex').slice(0, 12); } catch (e) {} }
+  for (const f of CLIENT_ASSETS) { try { const full = path.join(ROOT, f), st = fs.statSync(full), stamp = st.mtimeMs + ':' + st.size;
+    let known = hashCache.get(f);
+    if (!known || known.stamp !== stamp) hashCache.set(f, known = { stamp,
+      hash: crypto.createHash('sha256').update(fs.readFileSync(full)).digest('hex').slice(0, 12) });
+    out['/' + f.replace('client/', '')] = known.hash; } catch (e) {} }
   return out; }
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
@@ -1527,7 +1547,7 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(404, SEC_HEADERS); return res.end('not found'); }
   const ext = path.extname(full);
   res.writeHead(200, Object.assign({ 'Content-Type': (MIME[ext] || 'application/octet-stream') + '; charset=utf-8',
-    'Cache-Control': ['.png', '.svg'].includes(ext) ? 'public, max-age=86400' : 'no-cache' }, SEC_HEADERS));
+    'Cache-Control': ['.png', '.svg', '.webp', '.glb'].includes(ext) ? 'public, max-age=86400' : 'no-cache' }, SEC_HEADERS));
   fs.createReadStream(full).pipe(res);
 });
 // ---------- WebSocket (minimal RFC6455) ----------
@@ -1583,8 +1603,10 @@ server.on('upgrade', (req, socket) => {
             new Date(c.bannedUntil).toLocaleString('ar-SA') + '.' }); return socket.end(); }
         const upd = currentUpdate(); // forced update: old clients may not enter
         const clientVersion = /^\d+\.\d+\.\d+$/.test(msg.clientVersion || '') ? msg.clientVersion : '0.0.0';
-        if (upd.minVersion && cmpVersion(clientVersion, upd.minVersion) < 0) {
-          send(socket, { t: 'forceUpdate', version: upd.version, minVersion: upd.minVersion, notes: upd.notes });
+        // a cached client from before the red map was redrawn would walk by the old coordinates
+        const floor = upd.minVersion && cmpVersion(upd.minVersion, MAP_SINCE) > 0 ? upd.minVersion : clientVersion !== '0.0.0' || upd.minVersion ? MAP_SINCE : null;
+        if (floor && cmpVersion(clientVersion, floor) < 0) {
+          send(socket, { t: 'forceUpdate', version: upd.version, minVersion: floor, notes: upd.notes });
           return socket.end(); }
         if (!c.kingdom) c.kingdom = WORLD.MAPS[c.map].kingdom; // migrate pre-kingdom characters
         normalizeTalents(c); normalizeAttrs(c); // migrate/validate talents + attributes against level

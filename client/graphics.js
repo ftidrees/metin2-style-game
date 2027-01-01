@@ -950,6 +950,21 @@
       'bold 15px system-ui', '#ffffff', 4.5);
   }
 
+  // full-scale maps seen from above: the real footprint of a hall, tower or wall
+  function drawRoofG(s, map, king) {
+    const house = map.buildings.find(b => b.x === s.x && b.y === s.y), w = s.hw * 2 + 30, h = s.hh * 2 + 30;
+    ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(-s.a);
+    ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.fillRect(-w / 2 + 12, -h / 2 + 16, w, h);
+    ctx.fillStyle = king.roofDark; ctx.fillRect(-w / 2, -h / 2, w, h / 2); ctx.fillStyle = king.roof; ctx.fillRect(-w / 2, 0, w, h / 2);
+    ctx.strokeStyle = 'rgba(0,0,0,.22)'; ctx.lineWidth = 3; ctx.beginPath();
+    for (let x = -w / 2 + 22; x < w / 2; x += 22) { ctx.moveTo(x, -h / 2); ctx.lineTo(x, h / 2); } ctx.stroke();
+    ctx.strokeStyle = '#2c1a12'; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(-w / 2, 0); ctx.lineTo(w / 2, 0); ctx.stroke();
+    if (house) { ctx.fillStyle = '#5a3a20'; ctx.fillRect(-46, h / 2 - 8, 92, 26); }
+    ctx.restore();
+    const shop = house && WORLD.SHOPS[house.type], name = house && (house.ar || (shop && shop.ar));
+    if (name) text(name, house.door.x, house.door.y + 12, 'bold 22px system-ui', '#ffe9b0', 5);
+  }
+
   // ---------- main draw ----------
   function drawG() {
     requestAnimationFrame(drawG);
@@ -1049,6 +1064,9 @@
       ctx.beginPath(); ctx.arc(v.x, v.y, 124, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
       text('🏯', v.x, v.y + 30, '64px system-ui', king.color);
     }
+    for (const road of map.roads || []) { // full-scale maps: dirt roads through the fields
+      ctx.strokeStyle = pal.dirt; ctx.lineWidth = road.w; ctx.lineCap = ctx.lineJoin = 'round'; ctx.globalAlpha = 0.75; ctx.beginPath();
+      road.pts.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.stroke(); ctx.globalAlpha = 1; }
     // safe zone: golden ring with posts + soft fill
     ctx.fillStyle = 'rgba(242,193,78,.09)';
     ctx.beginPath(); ctx.arc(map.safe.x, map.safe.y, map.safe.r, 0, 7); ctx.fill();
@@ -1258,7 +1276,8 @@
           d.kind !== 'lantern' && d.kind !== 'flag') return; // keep village streets clear
       drawList.push({ y: d.y, fn: () => drawDeco(d, Xw, Yw, map, pal, king) });
     });
-    for (const b of map.buildings) if (visible(b.x, b.y, 320))
+    if (map.scaled) for (const b of map.solids) { if (visible(b.x, b.y, 900)) drawList.push({ y: b.y, fn: () => drawRoofG(b, map, king) }); }
+    else for (const b of map.buildings) if (visible(b.x, b.y, 320))
       drawList.push({ y: b.y + b.h / 2, fn: () => drawBuildingG(b, Xw, Yw, king, pal) });
     for (const s of state.stones) if (visible(s.x, s.y, 200))
       drawList.push({ y: s.y, fn: () => drawStoneG(s, Xw, Yw) });

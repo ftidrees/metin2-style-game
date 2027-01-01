@@ -541,20 +541,116 @@
     { type: 'cave_wraith', count: 6, area: [500, 250, 1500, 800] },
     { type: 'sandgolem', count: 4, area: [300, 500, 1700, 1000] }], 'dune_cave_boss', 333);
   MAPS.map2.cave.to = 'cave_red'; MAPS.blue2.cave.to = 'cave_blue'; MAPS.yellow2.cave.to = 'cave_yellow';
+  // ---------- Red Kingdom field: the full-scale map ----------
+  // A character is ~115 units tall (1.83 m), so one metre is 63 units. The layout
+  // below is written in metres from the village centre (x east, y south) and only
+  // the map grows: character size, speeds, skill and attack ranges stay as they
+  // are, so movement and combat feel exactly the same.
+  // Blue/Yellow were cloned from the compact map1 above and keep it for now.
+  const UNIT = 63, MID = 8000; // 16000 x 16000 units = 254 m
+  const mx = m => Math.round(MID + m * UNIT), ml = m => Math.round(m * UNIT);
+  const at = (x, y, more) => Object.assign({ x: mx(x), y: mx(y) }, more);
+  // A hall is `bays` x 4 m wide and 8 m deep. `face` is the heading of its front
+  // (0 = south, PI/2 = east); players use a service at `door`, in front of it.
+  function hall(type, x, y, face, bays, storeys, more) {
+    const b = at(x, y, { type, w: ml(bays * 4), h: ml(8), face, bays, storeys });
+    b.door = { x: Math.round(b.x + Math.sin(face) * (b.h / 2 + 60)), y: Math.round(b.y + Math.cos(face) * (b.h / 2 + 60)) };
+    return Object.assign(b, more);
+  }
+  const E = Math.PI / 2, W = -Math.PI / 2, N = Math.PI, S = 0;
+  const pack = (type, count, x, y, rx, ry) => ({ type, count,
+    area: [mx(x - (rx || 6)), mx(y - (ry || rx || 6)), mx(x + (rx || 6)), mx(y + (ry || rx || 6))] });
+  const redGates = [at(-15, -62, { ar: 'البوابة الشمالية', face: S }), at(0, 62, { ar: 'البوابة الجنوبية', face: S }),
+    at(-62, 0, { ar: 'البوابة الغربية', face: E }), at(62, 0, { ar: 'البوابة الشرقية', face: E })];
+  Object.assign(MAPS.map1, {
+    w: 16000, h: 16000, scaled: true, rev: 2, view: 5200, hills: 420,
+    village: at(0, 0, { r: ml(60) }), safe: at(0, 0, { r: ml(27) }), spawn: at(0, 12),
+    gates: redGates,
+    buildings: [
+      hall('house', 0, -22, S, 5, 2, { ar: 'دار الحكم', grand: true }),
+      hall('blacksmith', -22, -11, E, 3, 1), hall('armor', -22, 11, E, 3, 1),
+      hall('general', 22, -11, W, 3, 2), hall('potions', 22, 11, W, 3, 1),
+      hall('warehouse', 23, -32, S, 4, 1), hall('stable', -16, 32, E, 3, 1),
+      hall('house', 16, 33, W, 3, 2, { ar: 'النُّزُل' }),
+      hall('house', -41, -10, S, 3, 1), hall('house', -41, 10, N, 3, 2),
+      hall('house', 41, -10, S, 3, 2), hall('house', 41, 10, N, 3, 1),
+    ],
+    pagoda: at(-33, -32, { r: ml(4.6) }), pavilion: at(-33, 32, { r: ml(3.2) }),
+    roads: [
+      { w: ml(8), pts: [[0, 12], [0, 40], [0, 62], [1, 80], [-3, 98], [4, 116]] },
+      { w: ml(6.5), pts: [[-11, -8], [-15, -24], [-15, -62], [-10, -82], [0, -98], [0, -110]] },
+      { w: ml(6.5), pts: [[-12, 0], [-40, 0], [-62, 0], [-84, 5], [-118, 2]] },
+      { w: ml(6.5), pts: [[12, 0], [40, 0], [62, 0], [86, -6], [118, -2]] },
+      { w: ml(5), pts: [[-14, -48], [-22, -42], [-33, -38]] },
+      { w: ml(5), pts: [[8, -12], [16, -25], [24, -26]] },
+    ].map(r => ({ w: r.w, pts: r.pts.map(([x, y]) => [mx(x), mx(y)]) })),
+    waters: [
+      { type: 'river', width: ml(11), pts: [[-127, 84], [-85, 78], [-45, 86], [0, 80], [42, 86], [84, 79], [127, 84]].map(([x, y]) => [mx(x), mx(y)]) },
+      at(-82, -78, { type: 'lake', rx: ml(22), ry: ml(14) }), at(84, -72, { type: 'lake', rx: ml(24), ry: ml(15) }),
+      at(36, 34, { type: 'pond', rx: ml(8), ry: ml(5.5) }), at(-80, 36, { type: 'pond', rx: ml(11), ry: ml(7) }),
+      at(84, 30, { type: 'pond', rx: ml(12), ry: ml(8) }), at(84, -88, { type: 'waterfall' }),
+    ],
+    bridges: [at(0.6, 80.5, { w: ml(6.5), h: ml(18) }), at(-66, 82, { w: ml(5), h: ml(18) })],
+    docks: [at(36, 27.6), at(-82, -63), at(84, -56), at(12, 74), at(-80, 44)],
+    campfires: [at(-8, 15), at(-76, -57), at(78, -50)],
+    stones: [[-82, -34], [80, -36], [-94, 62], [72, 58], [102, 48], [-24, -92], [40, -94], [-52, -102],
+      [-20, 108], [60, 110], [-86, 106], [112, -20]].map(([x, y]) => at(x, y)),
+    portal: at(0, -110, { ar: 'طريق الخريطة الثانية (لفل 20-35)', to: 'map2', tx: 1300, ty: 2260 }),
+    // monsters stand in packs with open ground between them
+    spawns: [
+      ...[[-30, -74], [6, -74], [-74, -12], [-76, 15], [74, -14], [72, 12], [-15, 69], [17, 69]].map(([x, y]) => pack('dog', 5, x, y, 6, 4)),
+      ...[[-110, -40], [-94, -30], [-50, -78], [-44, -98], [-110, -106]].map(([x, y]) => pack('wolf', 6, x, y)),
+      ...[[92, -26], [110, -44], [50, -74], [54, -98], [112, -102]].map(([x, y]) => pack('boar', 6, x, y)),
+      ...[[-98, 102], [-62, 108], [-34, 98], [-108, 64], [-70, 62]].map(([x, y]) => pack('bear', 4, x, y)),
+      ...[[34, 100], [66, 104], [98, 100], [106, 64]].map(([x, y]) => pack('bandit', 6, x, y)),
+      ...[[-30, -108], [26, -108], [20, -88]].map(([x, y]) => pack('blackwolf', 5, x, y)),
+      ...[[-72, -104], [72, -106], [0, -88]].map(([x, y]) => pack('eagle', 3, x, y, 9)),
+    ],
+    treeCount: 620,
+  });
+  MAPS.map2.portal.tx = mx(0); MAPS.map2.portal.ty = mx(-100);
+  // Walls that stop walking: house footprints, the pagoda and the walls beside each
+  // gate. Boxes carry a heading, `tall` is the height the camera must clear.
+  const GATE = { half: ml(4.4), wall: ml(24), thick: ml(1) };
+  MAPS.map1.solids = MAPS.map1.buildings.map(b => ({ x: b.x, y: b.y, hw: b.w / 2, hh: b.h / 2, a: b.face, tall: ml(b.storeys * 3.6 + 2.6) }))
+    .concat([{ x: MAPS.map1.pagoda.x, y: MAPS.map1.pagoda.y, hw: ml(3.9), hh: ml(3.9), a: 0, tall: ml(15) }])
+    .concat(...redGates.map(g => [-1, 1].map(k => { const off = k * (GATE.half + GATE.wall / 2);
+      return { x: Math.round(g.x + Math.cos(g.face) * off), y: Math.round(g.y - Math.sin(g.face) * off),
+        hw: GATE.wall / 2, hh: GATE.thick / 2, a: g.face, tall: ml(4.5) }; })));
+  MAPS.map1.gateWall = GATE;
+  // Pushes a point with radius r out of any wall it overlaps, to the nearest side.
+  // The client predicts with it and the server enforces the same answer.
+  function collide(map, x, y, r) {
+    if (!map.solids) return { x, y };
+    const pad = r == null ? 26 : r;
+    for (const s of map.solids) {
+      const dx = x - s.x, dy = y - s.y, reach = s.hw + s.hh + pad;
+      if (dx > reach || dx < -reach || dy > reach || dy < -reach) continue;
+      const c = Math.cos(s.a), n = Math.sin(s.a), lx = dx * c - dy * n, ly = dx * n + dy * c;
+      const ox = s.hw + pad - Math.abs(lx), oy = s.hh + pad - Math.abs(ly);
+      if (ox <= 0 || oy <= 0) continue;
+      const nx = ox < oy ? (lx < 0 ? -1 : 1) * (s.hw + pad) : lx, ny = ox < oy ? ly : (ly < 0 ? -1 : 1) * (s.hh + pad);
+      x = s.x + nx * c + ny * n; y = s.y - nx * n + ny * c;
+    }
+    return { x, y };
+  }
+  // where a service is used from: its door, or the middle of the front on compact maps
+  const doorOf = b => b.door || { x: b.x, y: b.y + b.h / 2 };
   // ---------- direct kingdom travel + war ground ----------
   const TRAVEL = { map1: [['blue1', '🔵 إلى المملكة الزرقاء', 900], ['yellow1', '🟡 إلى المملكة الصفراء', 1700]],
     blue1: [['map1', '🔴 إلى المملكة الحمراء', 900], ['yellow1', '🟡 إلى المملكة الصفراء', 1700]],
     yellow1: [['map1', '🔴 إلى المملكة الحمراء', 900], ['blue1', '🔵 إلى المملكة الزرقاء', 1700]] };
   for (const [from, list] of Object.entries(TRAVEL))
-    MAPS[from].travel = list.map(([to, ar, x]) => ({ x, y: 1080, ar, to, tx: 1300, ty: 1420 }))
+    MAPS[from].travel = list.map(([to, ar, x]) => ({ x, y: 1080, ar, to, tx: MAPS[to].spawn.x, ty: MAPS[to].spawn.y }))
       .concat([{ x: 1300, y: 900, ar: '⚔️ ساحة حرب الممالك', to: 'war', tx: 1300, ty: 2250 }]);
+  [at(-10, 54), at(10, 54), at(-7, -54)].forEach((p, i) => Object.assign(MAPS.map1.travel[i], p));
   MAPS.war = { id: 'war', ar: 'ساحة حرب الممالك', levels: 'حرب', w: 2600, h: 2600, kingdom: 'red', terrain: 'green', warGround: true,
     village: { x: 1300, y: 2350, r: 300 }, safe: { x: 1300, y: 2350, r: 190 }, spawn: { x: 1300, y: 2350 },
     gates: [], buildings: [], waters: [{ type: 'lake', x: 1300, y: 1300, rx: 220, ry: 150 }], bridges: [], docks: [],
     campfires: [{ x: 1450, y: 2350 }], stones: [],
-    portal: { x: 1300, y: 2500, ar: 'العودة لمملكتك', to: 'map1', tx: 1300, ty: 1420, home: true },
+    portal: { x: 1300, y: 2500, ar: 'العودة لمملكتك', to: 'map1', tx: MAPS.map1.spawn.x, ty: MAPS.map1.spawn.y, home: true },
     controlPoints: [ { id: 'cp1', ar: 'نقطة الشمال', x: 1300, y: 450, r: 190 },
       { id: 'cp2', ar: 'نقطة الغرب', x: 450, y: 1300, r: 190 }, { id: 'cp3', ar: 'نقطة الشرق', x: 2150, y: 1300, r: 190 } ],
     spawns: [], stoneWave: ['wolf'], treeSeed: 555, treeCount: 120 };
-  return { RARITIES, CLASSES, SKILLS, STATS, statPointsForLevel, statResetCost, TALENTS, talentPointsForLevel, talentResetCost, talentNode, COMBAT, UNARMED, SKILL_FX, MONSTERS, FISH, RECIPES, HORSES, FLYING_MOUNTS, PETS, SHOPS, MAPS, KINGDOMS, ECONOMY, canonicalItemValue, npcSellValue, upgradeCost, repairCost, travelFee, caveFee, warehouseExpandCost };
+  return { RARITIES, CLASSES, SKILLS, STATS, statPointsForLevel, statResetCost, TALENTS, talentPointsForLevel, talentResetCost, talentNode, COMBAT, UNARMED, SKILL_FX, MONSTERS, FISH, RECIPES, HORSES, FLYING_MOUNTS, PETS, SHOPS, MAPS, collide, doorOf, UNIT, KINGDOMS, ECONOMY, canonicalItemValue, npcSellValue, upgradeCost, repairCost, travelFee, caveFee, warehouseExpandCost };
 });

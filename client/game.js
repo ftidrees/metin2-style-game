@@ -313,6 +313,8 @@ setInterval(() => { // movement send loop
   const map = WORLD.MAPS[me.map];
   me.x = Math.max(25, Math.min(map.w - 25, me.x + dx * speed * 0.1));
   me.y = Math.max(25, Math.min(map.h - 25, me.y + dy * speed * 0.1));
+  { const at = WORLD.collide(map, me.x, me.y); // same walls the server enforces: slide along them
+    if (at.x !== me.x || at.y !== me.y) { me.x = at.x; me.y = at.y; } }
   send({ t: 'move', x: Math.round(me.x), y: Math.round(me.y) });
 }, 100);
 
@@ -332,7 +334,8 @@ function interact() {
   const ti = (map.travel || []).findIndex(t => Math.hypot(me.x - t.x, me.y - t.y) < 260);
   if (ti >= 0) { send({ t: 'travel', index: ti }); return; }
   if (Math.hypot(me.x - map.portal.x, me.y - map.portal.y) < 240) { send({ t: 'portal' }); return; }
-  const b = map.buildings.find(b => b.type !== 'house' && Math.hypot(me.x - b.x, me.y - (b.y + b.h / 2)) < 250);
+  const b = map.buildings.find(b => { if (b.type === 'house') return false;
+    const door = WORLD.doorOf(b); return Math.hypot(me.x - door.x, me.y - door.y) < 250; });
   if (b) return openShop(b.type);
   if (map.docks.some(d => Math.hypot(me.x - d.x, me.y - d.y) < 190)) { fishingKey(); return; }
   if (map.campfires.some(f => Math.hypot(me.x - f.x, me.y - f.y) < 210)) return openCooking();
