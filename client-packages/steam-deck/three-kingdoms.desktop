@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=الممالك الثلاث
+Comment=MMORPG أصلية — ثلاث ممالك، كروس بلاي
+# install.sh يعيد كتابة Exec/Icon بالمسار الفعلي على جهازك
+Exec=/home/deck/three-kingdoms-steam-deck/launch.sh
+Icon=/home/deck/three-kingdoms-steam-deck/icon.png
+Terminal=false
+Categories=Game;
+StartupWMClass=three-kingdoms

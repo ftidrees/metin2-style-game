@@ -1,0 +1,39 @@
+/* Real 3D client layer (Three.js, v3.0.0): WebGL canvas under the DOM HUD,
+   projected name/HP labels, floating damage numbers, combo readout.
+   The 2D canvas stays as fallback (WebGL failure / setting off). */
+#game3d{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0;touch-action:none}
+body.mode-3d #game{visibility:hidden}
+#labels3d{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:14}
+.label3d{position:absolute;left:0;top:0;transform:translate(-50%,-100%);text-align:center;
+  font-weight:700;font-size:15px;line-height:1.25;color:#fff;white-space:nowrap;
+  text-shadow:0 1px 3px #000,0 0 6px rgba(0,0,0,.75);will-change:transform}
+.label3d .sub3d{display:block;font-size:12px;font-weight:600;color:#ffe9b0}
+.label3d .hp3d{display:block;width:64px;height:7px;margin:2px auto 0;border:1px solid rgba(0,0,0,.8);
+  border-radius:4px;background:rgba(0,0,0,.62);overflow:hidden}
+.label3d .hp3d i{display:block;height:100%;background:linear-gradient(90deg,#b81f1f,#ff7a6b)}
+.label3d.player3d{color:#ffe9b0}
+.label3d.self3d{color:#fff3b0;font-size:16px}
+.label3d.npc3d{color:#ffe9b0}
+.label3d.drop3d{font-size:13px}
+.label3d.target3d{color:#ffd76a}
+.dmg3d{position:absolute;left:0;top:0;transform:translate(-50%,-100%);font-weight:900;
+  font-size:21px;color:#ffe9a8;text-shadow:0 2px 4px #000,0 0 8px rgba(0,0,0,.8);
+  white-space:nowrap;will-change:transform,opacity}
+.dmg3d.crit{font-size:31px;color:#ffb52e}
+.dmg3d.pvp{color:#ff8a8a}
+#combo3d{position:fixed;top:19%;left:50%;transform:translateX(-50%);z-index:22;
+  font-size:38px;font-weight:900;color:#ffd76a;text-shadow:0 3px 8px #000;
+  pointer-events:none;opacity:0;transition:opacity .18s}
+#camHint3d{position:fixed;bottom:118px;left:50%;transform:translateX(-50%);z-index:13;
+  background:rgba(16,8,6,.72);border:1px solid rgba(216,178,92,.5);border-radius:10px;
+  padding:6px 14px;font-size:14px;color:#ffe9b0;pointer-events:none;opacity:0;transition:opacity .4s}
+@media(min-width:1600px){
+  .label3d{font-size:18px}.label3d .sub3d{font-size:14px}
+  .label3d .hp3d{width:80px;height:9px}
+  .dmg3d{font-size:26px}.dmg3d.crit{font-size:38px}
+  #combo3d{font-size:48px}#camHint3d{font-size:16px;bottom:140px}
+}
+@media(max-width:900px){
+  .label3d{font-size:13px}.dmg3d{font-size:17px}.dmg3d.crit{font-size:24px}
+  #combo3d{font-size:28px}#camHint3d{display:none}
+}

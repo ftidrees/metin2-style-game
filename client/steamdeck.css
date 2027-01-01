@@ -1,0 +1,51 @@
+/* Steam Deck / handheld / TV layout layer (see steamdeck.js).
+   Deck screen is 1280x800 (16:10); Gaming Mode and Desktop Mode both land
+   here, and docked/external screens get the tv-mode scaling. */
+#deckHints{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:30;
+  display:none;gap:14px;align-items:center;background:rgba(20,8,8,.88);
+  border:1px solid #7a4a3a;border-radius:11px;padding:6px 14px;font-size:13px;
+  color:#f5ead2;pointer-events:none;white-space:nowrap;max-width:97vw;overflow:hidden}
+#deckHints b{color:#f2c14e}
+#deckHints button{pointer-events:auto;padding:4px 10px;font-size:14px}
+body.gamepad-on #deckHints,body.deck-mode #deckHints{display:flex}
+/* keep hints clear of the orbs/hotbar on the 800px-tall Deck screen */
+body.compact-hud #deckHints{bottom:118px;font-size:12px;gap:10px;padding:5px 10px}
+body.low-battery #deckHints{border-color:#ff8a8a}
+
+/* visible gamepad focus */
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{
+  outline:3px solid #f2c14e;outline-offset:2px}
+
+/* ---- compact HUD: Steam Deck 1280x800 and any short/wide window ---- */
+@media(max-width:1280px) and (max-height:820px){
+  #minimap{width:118px;height:118px;top:46px}
+  #sideBtns{top:172px;gap:5px}
+  #sideBtns button{padding:7px 9px;font-size:13px;min-height:40px}
+  #chatBox{width:min(300px,40vw);bottom:12px}
+  #chatLog{height:74px}
+  .orb{width:68px;height:68px}
+  .skill{width:50px;height:50px;font-size:21px}
+  #topbar{font-size:14px;gap:9px;padding:6px 10px}
+  #targetInfo{top:46px}
+  #buffs{top:86px}
+  .panel{max-height:94vh}
+}
+body.deck-mode .panel{width:min(560px,96vw)}
+body.deck-mode button{min-height:44px} /* touch targets on the Deck screen */
+body.deck-mode #sideBtns button,body.deck-mode #chatTabs button{min-height:40px}
+body.deck-mode input,body.deck-mode select{font-size:17px}
+
+/* ---- docked / TV / external monitor: bigger UI + overscan-safe margins ---- */
+body.tv-mode .overlay{padding:4vh 4vw}
+body.tv-mode .panel{width:min(600px,92vw);font-size:18px}
+body.tv-mode #topbar{font-size:19px;padding:14px 22px}
+body.tv-mode #minimap{width:210px;height:210px;top:64px;left:18px}
+body.tv-mode #sideBtns{top:290px;left:18px}
+body.tv-mode #sideBtns button{font-size:17px;padding:12px 15px}
+body.tv-mode #chatBox{width:430px;bottom:26px;right:20px}
+body.tv-mode #chatLog{height:150px;font-size:16px}
+body.tv-mode .orb{width:104px;height:104px}
+body.tv-mode .skill{width:70px;height:70px;font-size:29px}
+body.tv-mode #orbs{bottom:28px}
+body.tv-mode #deckHints{font-size:16px;bottom:24px}
+body.tv-mode.compact-hud #deckHints{bottom:150px}

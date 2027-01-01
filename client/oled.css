@@ -1,0 +1,65 @@
+/* OLED display layer (see oled.js): true black, richer color, higher
+   contrast, burn-in protection, and per-resolution scaling for OLED TVs,
+   phones and handhelds. Only applies under body.oled-mode. */
+:root{--oled-brightness:1;--oled-shift-x:0px;--oled-shift-y:0px}
+body.oled-mode{background:#000}
+body.oled-mode .overlay{background:rgba(0,0,0,.88)}
+body.oled-mode .panel{background:linear-gradient(180deg,#0a0505,#000);
+  border-color:#7a1f1f;box-shadow:0 10px 50px #000}
+body.oled-mode input,body.oled-mode select,body.oled-mode textarea{background:#000}
+body.oled-mode .charCard,body.oled-mode .itemRow,body.oled-mode .talentNode,
+body.oled-mode .acRow,body.oled-mode .acAudit{background:#050505}
+body.oled-mode .panel h1,body.oled-mode .panel h2,body.oled-mode .panel h3{color:#ffc61a}
+/* richer color + contrast + adjustable brightness/gamma on the world canvas.
+   Gamma comes from the SVG filter in oled.js; brightness is a CSS variable. */
+body.oled-mode #game,body.oled-mode #game3d,body.oled-mode #detailsOverlay,body.oled-mode #minimap{
+  filter:url(#oledGamma) brightness(var(--oled-brightness)) contrast(1.09) saturate(1.22)}
+/* HDR / wide-gamut platforms: push saturation and highlights a little more.
+   This only matters where the browser/OS already renders wide-gamut/HDR;
+   a page cannot force the panel into HDR mode. */
+body.oled-mode.oled-wide-gamut #game,body.oled-mode.oled-wide-gamut #game3d,body.oled-mode.oled-wide-gamut #detailsOverlay{
+  filter:url(#oledGamma) brightness(var(--oled-brightness)) contrast(1.12) saturate(1.32)}
+body.oled-mode.oled-hdr .orb.hp div{background:radial-gradient(circle at 50% 20%,#ff5a3c,#c40000)}
+body.oled-mode.oled-hdr .orb.mp div{background:radial-gradient(circle at 50% 20%,#4da3ff,#0038c4)}
+body.oled-mode .orb{box-shadow:0 0 18px rgba(0,0,0,.9),inset 0 0 12px #000}
+body.oled-mode #xpFill{background:#ffc61a;box-shadow:0 0 8px #ffc61a}
+body.oled-mode #topbar{background:linear-gradient(180deg,rgba(0,0,0,.92),transparent)}
+body.oled-mode #chatBox,body.oled-mode #targetInfo,body.oled-mode #buffs span,
+body.oled-mode #deckHints,body.oled-mode #questTracker{background:rgba(0,0,0,.9)}
+body.oled-mode .skill{background:rgba(0,0,0,.94)}
+body.oled-mode #sideBtns button{background:rgba(26,10,8,.96)}
+
+/* ---- burn-in protection ---- */
+/* tiny periodic pixel shift of static HUD (vars cycled by oled.js) */
+body.oled-mode #hud{transform:translate(var(--oled-shift-x),var(--oled-shift-y));
+  transition:transform 1.2s ease,opacity .8s ease}
+body.oled-mode #questTracker,body.oled-mode #buffTimers{
+  transform:translate(var(--oled-shift-x),var(--oled-shift-y));transition:opacity .8s ease}
+/* idle: dim everything static so it cannot burn in */
+body.oled-mode.oled-idle #hud,body.oled-mode.oled-idle #questTracker,
+body.oled-mode.oled-idle #buffTimers,body.oled-mode.oled-idle #deckHints{opacity:.28}
+/* hide HUD entirely (setting or F8); menus still open with Esc/Start */
+body.oled-mode.oled-hide-hud #hud,body.oled-mode.oled-hide-hud #questTracker,
+body.oled-mode.oled-hide-hud #buffTimers,body.oled-mode.oled-hide-hud #deckHints{
+  visibility:hidden}
+
+/* ---- common OLED resolutions ---- */
+/* OLED TVs/monitors: overscan-safe margins + larger UI at distance */
+body.oled-mode.oled-tv-fhd .overlay,body.oled-mode.oled-tv-qhd .overlay,
+body.oled-mode.oled-tv-4k .overlay{padding:4vh 4vw}
+body.oled-mode.oled-tv-qhd #topbar,body.oled-mode.oled-tv-4k #topbar{font-size:20px;padding:14px 24px}
+body.oled-mode.oled-tv-qhd .panel,body.oled-mode.oled-tv-4k .panel{width:min(640px,92vw);font-size:19px}
+body.oled-mode.oled-tv-4k #minimap{width:230px;height:230px;top:70px;left:20px}
+body.oled-mode.oled-tv-4k .orb{width:112px;height:112px}
+body.oled-mode.oled-tv-4k .skill{width:76px;height:76px;font-size:31px}
+body.oled-mode.oled-tv-4k #chatBox{width:460px;bottom:30px;right:22px}
+body.oled-mode.oled-tv-4k #chatLog{height:170px;font-size:17px}
+body.oled-mode.oled-tv-qhd #minimap{width:200px;height:200px;top:64px;left:18px}
+body.oled-mode.oled-tv-qhd .orb{width:100px;height:100px}
+body.oled-mode.oled-tv-qhd .skill{width:68px;height:68px;font-size:28px}
+/* Steam Deck OLED 1280×800: keep the compact HUD, true-black panels */
+body.oled-mode.oled-handheld .panel{background:linear-gradient(180deg,#070303,#000)}
+/* OLED phones (portrait): keep HUD clear of notches/home indicator */
+body.oled-mode.oled-phone #topbar{padding-top:calc(8px + env(safe-area-inset-top))}
+body.oled-mode.oled-phone #orbs{bottom:calc(16px + env(safe-area-inset-bottom))}
+body.oled-mode.oled-phone #xpbar{bottom:calc(4px + env(safe-area-inset-bottom))}

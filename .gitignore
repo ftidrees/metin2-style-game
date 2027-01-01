@@ -1,0 +1,11 @@
+# Local game data and account databases
+data/*.json
+data/backups/
+
+# Generated client archives
+dist/*.zip
+
+# Dependencies and local files
+node_modules/
+.env
+*.log

@@ -1,0 +1,15 @@
+{
+ "description": "Original cross-platform 3D MMORPG: three kingdoms, five classes, installable client with auto-updates.",
+ "engines": {
+  "node": ">=18"
+ },
+ "name": "red-kingdom-mmorpg",
+ "private": true,
+ "scripts": {
+  "start": "node server/server.js",
+  "test": "node test/smoke.js",
+  "publish": "node tools/publish-update.js",
+  "admin": "node tools/admin-account.js"
+ },
+ "version": "3.0.0"
+}

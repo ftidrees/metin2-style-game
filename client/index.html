@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>الممالك الثلاث — MMORPG</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#7a1f1f">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="details.css">
+<link rel="stylesheet" href="steamdeck.css">
+<link rel="stylesheet" href="oled.css">
+<link rel="stylesheet" href="graphics.css">
+<link rel="stylesheet" href="three3d.css">
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="updateBanner" class="hidden">
+  <div><b id="updateTitle">🔄 تحديث جديد</b><p id="updateNotes"></p></div>
+  <button id="updateApply">تحديث الآن</button>
+  <button id="updateLater" class="alt">لاحقًا</button>
+</div>
+
+<div id="forceUpdate" class="overlay hidden">
+  <div class="panel">
+    <h1>🔄 تحديث إجباري</h1>
+    <p class="sub" id="forceUpdateText">إصدارك قديم، حدّث اللعبة عشان تدخل.</p>
+    <p id="forceUpdateNotes"></p>
+    <button id="forceUpdateApply">تحديث الآن</button>
+  </div>
+</div>
+
+<div id="auth" class="overlay">
+  <div class="panel">
+    <h1>🏯 الممالك الثلاث</h1>
+    <p class="sub">لعبة MMORPG أصلية — ثلاث ممالك بتضاريس مختلفة، كروس بلاي أندرويد وويندوز وSteam Deck، حساب وشخصية وحدة</p>
+    <div id="authBox">
+      <input id="user" placeholder="اسم المستخدم" autocomplete="username">
+      <input id="pass" type="password" placeholder="كلمة المرور" autocomplete="current-password">
+      <div class="row"><button id="loginBtn">دخول</button><button id="registerBtn" class="alt">حساب جديد</button></div>
+      <p id="authErr" class="err"></p>
+      <button id="adminToolBtn" class="alt">🛠️ أداة مدير السيرفر</button>
+      <button id="installBtn" class="alt hidden">📲 ثبّت اللعبة على الجهاز</button>
+      <p class="sub" id="versionLabel"></p>
+    </div>
+    <div id="charBox" class="hidden">
+      <h2>اختر شخصيتك</h2>
+      <div id="charList"></div>
+      <h3>شخصية جديدة</h3>
+      <input id="charName" placeholder="اسم الشخصية">
+      <div class="row">
+        <select id="charClass"><option value="warrior">⚔️ المحارب</option><option value="mage">🔮 الساحر</option><option value="assassin">🗡️ السفاح</option><option value="archer">🏹 الرامي</option><option value="shaman">🪭 الشامان</option></select>
+        <select id="charGender"><option value="male">ذكر</option><option value="female">أنثى</option></select>
+      </div>
+      <select id="charKingdom">
+        <option value="red">🔴 المملكة الحمراء — حقول خضراء وأنهار وبحيرات</option>
+        <option value="blue">🔵 المملكة الزرقاء — غابات صنوبر وثلج وبحيرة متجمدة</option>
+        <option value="yellow">🟡 المملكة الصفراء — صحراء ذهبية وكثبان وواحة</option>
+      </select>
+      <button id="createBtn">إنشاء ودخول</button>
+      <p id="charErr" class="err"></p>
+    </div>
+  </div>
+</div>
+
+<div id="hud" class="hidden">
+  <div id="topbar">
+    <span id="charInfo"></span><span id="goldInfo"></span><span id="hungerInfo"></span><span id="mapInfo"></span>
+    <button id="menuBtn" title="القائمة الرئيسية (Esc / Start)">☰ القائمة</button>
+  </div>
+  <canvas id="minimap" width="170" height="170"></canvas>
+  <div id="targetInfo"></div>
+  <div id="buffs"></div>
+  <div id="orbs">
+    <div class="orb hp"><div id="hpFill"></div><span id="hpText"></span></div>
+    <div id="hotbar"></div>
+    <div class="orb mp"><div id="mpFill"></div><span id="mpText"></span></div>
+  </div>
+  <div id="xpbar"><div id="xpFill"></div></div>
+  <div id="chatBox">
+    <div id="chatTabs">
+      <button data-ch="global" class="on">عام</button><button data-ch="kingdom">مملكة</button>
+      <button data-ch="party">مجموعة</button><button data-ch="whisper">خاص</button>
+    </div>
+    <div id="chatLog"></div>
+    <div class="row"><input id="chatInput" placeholder="اكتب… (Enter للإرسال)"><button id="chatSend">إرسال</button></div>
+  </div>
+  <div id="sideBtns">
+    <button id="invBtn">🎒 الحقيبة</button><button id="statBtn">📊 الخصائص</button><button id="talentBtn">🌳 المواهب</button><button id="friendsBtn">👥 الأصدقاء</button>
+    <button id="interactBtn">✋ تفاعل</button><button id="mountBtn">🐴 ركوب</button><button id="flyBtn">🕊️ طيران</button>
+  </div>
+  <div id="touchUI">
+    <div id="joystick"><div id="stick"></div></div>
+    <div id="touchBtns"><button id="dashBtn" title="اندفاع المحارب (R)">💨</button><button id="atkBtn">⚔️</button></div>
+  </div>
+  <div id="toast"></div>
+</div>
+
+<div id="panel" class="overlay hidden"><div class="panel wide"><button class="close" id="panelClose">✕</button><div id="panelBody"></div></div></div>
+
+<div id="mainMenu" class="overlay hidden">
+  <div class="panel">
+    <h2>القائمة الرئيسية</h2>
+    <label class="switchRow">🔊 أصوات القتال <input type="checkbox" id="sfxToggle" checked></label>
+    <label class="switchRow">🎙️ الصوت القربي <input type="checkbox" id="voiceToggle"></label>
+    <label class="switchRow">🔇 كتم المايك <input type="checkbox" id="micMute"></label>
+    <label class="switchRow">🔕 كتم السماع <input type="checkbox" id="spkMute"></label>
+    <p class="sub">تسمع اللي جنبك، والصوت يقرب ويبعد بالمسافة.</p>
+    <button id="adminToolBtn2" class="alt">🛠️ أداة مدير السيرفر (دخول/إنشاء حساب المدير)</button>
+    <div id="adminBox" class="hidden">
+      <h3>🛠️ لوحة مدير السيرفر</h3>
+      <label class="switchRow">نظام الجوع <input type="checkbox" id="adminHunger"></label>
+      <label>معدل الخبرة <input type="number" id="adminXp" step="0.5" min="0.1" max="10"></label>
+      <label>معدل الغنائم <input type="number" id="adminDrop" step="0.5" min="0.1" max="10"></label>
+      <h3>💰 اقتصاد الذهب</h3>
+      <label>معدل الذهب <input type="number" id="adminGoldRate" step="0.1" min="0.1" max="3"></label>
+      <label>ضريبة سوق اللاعبين ٪ <input type="number" id="adminMarketTax" step="1" min="0" max="25"></label>
+      <label>رسوم عرض السوق ٪ <input type="number" id="adminListingFee" step="0.5" min="0" max="20"></label>
+      <p class="sub" id="economyStats">إحصائيات الاقتصاد تظهر هنا.</p>
+      <div class="row"><button id="adminApply">تطبيق</button><button id="adminGold" class="alt">+1000 ذهب</button></div>
+      <div class="row"><button id="adminStone" class="alt">استدعاء حجر</button><button id="adminLevel" class="alt">+لفل</button></div>
+      <div class="row"><button class="alt adminTp" data-map="map1">🔴 حمراء 1</button><button class="alt adminTp" data-map="map2">🔴 حمراء 2</button></div>
+      <div class="row"><button class="alt adminTp" data-map="blue1">🔵 زرقاء 1</button><button class="alt adminTp" data-map="blue2">🔵 زرقاء 2</button></div>
+      <div class="row"><button class="alt adminTp" data-map="yellow1">🟡 صفراء 1</button><button class="alt adminTp" data-map="yellow2">🟡 صفراء 2</button></div>
+      <div class="row"><button class="alt adminTp" data-map="cave_red">🕳️ كهف حمراء</button><button class="alt adminTp" data-map="cave_blue">🧊 كهف جليد</button></div>
+      <div class="row"><button class="alt adminTp" data-map="cave_yellow">🏜️ مغارة كثبان</button><button class="alt adminTp" data-map="war">⚔️ ساحة الحرب</button></div>
+      <h3>👥 الشخصيات</h3>
+      <button id="adminCharsBtn" class="alt">👥 إدارة الشخصيات والأغراض والإعدادات</button>
+      <h3>⚔️ حرب الممالك</h3>
+      <div class="row"><button id="adminWarStart">بدء حرب 15 دقيقة</button><button id="adminWarStop" class="alt">إنهاء الحرب</button></div>
+      <p class="sub" id="warInfo"></p>
+      <h3>🔄 نشر تحديث للعبة</h3>
+      <p class="sub" id="adminVersionNow"></p>
+      <input id="adminNewVersion" placeholder="رقم الإصدار الجديد مثال 1.1.0">
+      <input id="adminMinVersion" placeholder="الحد الأدنى للإصدار (اختياري) — من هو أقدم يُجبر على التحديث">
+      <input id="adminUpdateNotes" placeholder="ملاحظات التحديث تظهر للاعبين">
+      <button id="adminPublish">نشر التحديث</button>
+      <p id="adminPublishMsg" class="sub"></p>
+    </div>
+    <button id="installBtn2" class="alt hidden">📲 ثبّت اللعبة على الجهاز</button>
+    <p class="sub" id="versionLabel2"></p>
+    <h3>التحكم</h3>
+    <p class="sub">WASD/الأسهم للحركة (نسبية للكاميرا)، اسحب الفأرة/إصبعك لتدوير الكاميرا ثلاثية الأبعاد وعجلة الفأرة أو القرص للزوم، نقر للهجوم/الالتقاط/المشي، 1-4 مهارات، R اندفاع المحارب، E تفاعل، T شجرة المواهب، H حصان، G قفزة حصان، F صيد، Esc/☰ القائمة. يد Steam Deck كاملة: عصا/D-pad حركة، عصا يمين للكاميرا، A هجوم، B تفاعل/رجوع، X/Y/LB/RB مهارات، LT اندفاع، RT هجوم، ⧉ حقيبة، L3 حصان، R3 تبديل هدف، وتنقل بالقوائم باليد. اللمس ولوحات اللمس (كماوس) مدعومة.</p>
+    <button id="menuClose">رجوع للعبة</button>
+  </div>
+</div>
+
+<div id="adminTool" class="overlay hidden">
+  <div class="panel">
+    <h2>🛠️ أداة مدير السيرفر</h2>
+    <p class="sub" id="adminToolStatus">جارٍ التحقق…</p>
+    <div id="adminSetupBox" class="hidden">
+      <h3>إنشاء حساب المدير (أول مرة)</h3>
+      <p class="sub">اختر اسم مستخدم وكلمة مرور خاصين فيك للمدير، منفصلين عن حسابات اللاعبين. رمز الإعداد تلقاه في طرفية السيرفر عند تشغيله، أو سجل دخولك بحساب المدير الحالي (أول حساب) واتركه فارغًا.</p>
+      <input id="adminSetupUser" placeholder="اسم مستخدم المدير" autocomplete="username">
+      <input id="adminSetupPass" type="password" placeholder="كلمة مرور المدير (12+ حرفًا)" autocomplete="new-password">
+      <input id="adminSetupPass2" type="password" placeholder="كرر كلمة المرور" autocomplete="new-password">
+      <input id="adminSetupCode" placeholder="رمز الإعداد من طرفية السيرفر">
+      <button id="adminSetupBtn">إنشاء حساب المدير</button>
+    </div>
+    <div id="adminLoginBox" class="hidden">
+      <h3>دخول المدير</h3>
+      <input id="adminLoginUser" placeholder="اسم مستخدم المدير" autocomplete="username">
+      <input id="adminLoginPass" type="password" placeholder="كلمة مرور المدير" autocomplete="current-password">
+      <button id="adminLoginBtn">دخول المدير</button>
+    </div>
+    <div id="adminLoggedBox" class="hidden">
+      <p class="sub" id="adminLoggedAs"></p>
+      <button id="adminCharsBtn2">👥 إدارة الشخصيات والأغراض والإعدادات</button>
+      <h3>تغيير كلمة مرور المدير</h3>
+      <input id="adminCurPass" type="password" placeholder="كلمة المرور الحالية" autocomplete="current-password">
+      <input id="adminNewPass" type="password" placeholder="كلمة المرور الجديدة (12+ حرفًا)" autocomplete="new-password">
+      <button id="adminChangePassBtn">تغيير كلمة المرور</button>
+      <button id="adminLogoutBtn" class="alt">خروج المدير</button>
+    </div>
+    <p id="adminToolMsg" class="err"></p>
+    <button id="adminToolClose" class="alt">إغلاق</button>
+  </div>
+</div>
+
+<div id="adminChars" class="overlay hidden">
+  <div class="panel adminCharsPanel">
+    <button class="close" id="adminCharsClose">✕</button>
+    <h2>👥 إدارة الشخصيات</h2>
+    <p class="sub">كل تعديل يتحقق منه السيرفر ويتسجل بسجل تدقيق المدير (من/متى/ماذا).</p>
+    <div class="acFilters">
+      <input id="acQ" placeholder="بحث: اسم الشخصية أو الحساب">
+      <select id="acClass"><option value="">كل الكلاسات</option></select>
+      <select id="acKingdom"><option value="">كل الممالك</option></select>
+      <select id="acMap"><option value="">كل الخرايط</option></select>
+      <input id="acLvlMin" type="number" min="1" max="35" placeholder="لفل من">
+      <input id="acLvlMax" type="number" min="1" max="35" placeholder="لفل إلى">
+      <label class="switchRow">المتصلون فقط <input type="checkbox" id="acOnline"></label>
+      <button id="acSearch">بحث</button>
+    </div>
+    <p class="sub" id="acListInfo"></p>
+    <div id="acList" class="acList"></div>
+    <div id="acDetail" class="hidden">
+      <h3 id="acTitle"></h3>
+      <p class="sub" id="acMeta"></p>
+      <div class="acGrid">
+        <label>الاسم <input id="acName" maxlength="20"></label>
+        <label>الكلاس <select id="acEditClass"></select></label>
+        <label>الجنس <select id="acGender"><option value="male">ذكر</option><option value="female">أنثى</option></select></label>
+        <label>المملكة <select id="acEditKingdom"></select></label>
+        <label>اللفل (1-35) <input id="acLevel" type="number" min="1" max="35"></label>
+        <label>الخبرة <input id="acXp" type="number" min="0"></label>
+        <label>الذهب <input id="acGold" type="number" min="0"></label>
+        <label>الحياة <input id="acHp" type="number" min="1"></label>
+        <label>المانا <input id="acMp" type="number" min="0"></label>
+        <label>الجوع (0-100) <input id="acHunger" type="number" min="0" max="100"></label>
+        <label>الخريطة <select id="acEditMap"></select></label>
+        <label>الموقع X <input id="acX" type="number"></label>
+        <label>الموقع Y <input id="acY" type="number"></label>
+        <label>الحصان <select id="acHorse"></select></label>
+        <label>المخلوق الطائر <select id="acFlying"></select></label>
+        <label>حيوان الكتف <select id="acPet"></select></label>
+        <label>سعة المستودع <input id="acWarehouseCap" type="number" min="30" max="100"></label>
+        <label>حظر (دقائق، 0 = رفع) <input id="acBan" type="number" min="0"></label>
+        <label>كتم (دقائق، 0 = رفع) <input id="acMute" type="number" min="0"></label>
+      </div>
+      <h3>📊 الخصائص <span class="sub" id="acAttrInfo"></span></h3>
+      <div class="acGrid" id="acAttrs"></div>
+      <h3>🌳 المواهب <span class="sub" id="acTalentInfo"></span></h3>
+      <div id="acTalents"></div>
+      <button id="acSave">حفظ إعدادات الشخصية</button>
+      <h3>🎒 الأغراض</h3>
+      <div id="acEquipment"></div>
+      <h4>الحقيبة</h4><div id="acInventory"></div>
+      <h4>المستودع</h4><div id="acWarehouse"></div>
+      <h3>➕ إضافة غرض من قاعدة الأغراض</h3>
+      <div class="acGrid">
+        <label>الغرض <select id="acItemTemplate"></select></label>
+        <label>الندرة (للعتاد) <select id="acItemRarity"></select></label>
+        <label>التطوير + (للعتاد) <input id="acItemPlus" type="number" min="0" max="9" value="0"></label>
+        <label>لفل الغرض (للعتاد) <input id="acItemLevel" type="number" min="1" max="35"></label>
+        <label>الكمية <input id="acItemQty" type="number" min="1" value="1"></label>
+      </div>
+      <button id="acAddItem">إضافة للحقيبة</button>
+    </div>
+    <p id="acMsg" class="err"></p>
+    <h3>🧾 سجل تدقيق المدير</h3>
+    <button id="acAuditBtn" class="alt">تحديث السجل</button>
+    <div id="acAudit" class="acAudit"></div>
+  </div>
+</div>
+
+<script src="/shared/version.js"></script>
+<script src="/shared/world.js"></script>
+<script src="/shared/details.js"></script>
+<script src="steamdeck.js"></script>
+<script src="game.js"></script>
+<script src="graphics.js"></script>
+<script src="three.min.js"></script>
+<script src="details.js"></script>
+<script src="three3d.js"></script>
+<script src="oled.js"></script>
+</body>
+</html>

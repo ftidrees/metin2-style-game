@@ -1,0 +1,67 @@
+/* Graphics overhaul UI: cleaner, bigger, TV-friendly HUD (2.17.0).
+   Fewer always-on boxes, larger text, compact side buttons, chat that
+   fades back, bigger orbs/skills. Panels get richer framing. */
+:root{--gold:#d8b25c;--gold2:#f2c14e;--panel:rgba(24,13,10,.92)}
+#topbar{gap:18px;padding:10px 18px;font-size:18px;background:linear-gradient(180deg,rgba(16,8,6,.78),transparent)}
+#topbar span{background:rgba(20,10,8,.55);border:1px solid rgba(216,178,92,.35);border-radius:9px;padding:4px 12px}
+#topbar #clockInfo{opacity:.92}
+#topbar button{font-size:16px;padding:9px 16px;border:1px solid var(--gold)}
+#minimap{top:64px;left:14px;width:168px;height:168px;border:3px solid var(--gold);
+  box-shadow:0 6px 24px rgba(0,0,0,.55),inset 0 0 0 3px rgba(0,0,0,.35)}
+#targetInfo{top:64px;right:16px;font-size:18px;padding:9px 16px;border-color:var(--gold);border-radius:11px}
+#targetInfo:empty{display:none}
+#buffs{top:118px;right:16px}
+#buffs span,#buffTimers span{font-size:15px;padding:5px 11px;border:1px solid rgba(216,178,92,.4)}
+#sideBtns{top:252px;left:14px;gap:6px}
+#sideBtns button{padding:8px 12px;font-size:15px;text-align:start;border:1px solid rgba(216,178,92,.45);
+  background:rgba(46,26,20,.88);border-radius:10px;min-width:132px}
+#sideBtns button:hover{background:rgba(90,42,30,.95)}
+#orbs{bottom:22px;gap:18px}
+.orb{width:104px;height:104px;border-width:4px;box-shadow:0 8px 28px rgba(0,0,0,.6)}
+.orb span{font-size:18px}
+#hotbar{gap:9px}
+.skill{width:70px;height:70px;font-size:31px;border-radius:13px;box-shadow:0 6px 20px rgba(0,0,0,.55)}
+.skill small{font-size:12px;bottom:3px;right:6px;color:var(--gold2);font-weight:800}
+#xpbar{bottom:6px;height:10px}
+#chatBox{bottom:20px;right:14px;width:min(360px,70vw);background:rgba(14,8,7,.72);
+  border-color:rgba(216,178,92,.4);opacity:.92;transition:opacity .25s}
+#chatBox:hover,#chatBox:focus-within{opacity:1}
+#chatLog{height:96px;font-size:15px}
+#chatTabs button{font-size:14px;padding:7px}
+#toast{top:15%;font-size:21px;padding:13px 26px;border-width:2px;border-radius:13px;
+  box-shadow:0 10px 36px rgba(0,0,0,.6)}
+#questTracker{font-size:16px!important;line-height:1.65!important;padding:11px 15px!important;
+  border:1px solid rgba(216,178,92,.55)!important;border-radius:12px!important}
+.panel{border-color:var(--gold);border-radius:16px;
+  background:linear-gradient(180deg,#33201620,#1c0f0c),linear-gradient(180deg,#2e1a13,#1a0e0b);
+  box-shadow:0 18px 70px rgba(0,0,0,.75),inset 0 1px 0 rgba(242,193,78,.35)}
+.panel h1{font-size:34px;text-shadow:0 3px 14px rgba(0,0,0,.7)}
+button{border-radius:10px}
+button:hover{filter:brightness(1.14)}
+#auth .panel{width:min(470px,94vw)}
+/* big TV: scale HUD up, keep it out of the way */
+@media(min-width:1600px){
+  #topbar{font-size:21px;padding:14px 24px}
+  #minimap{width:200px;height:200px;top:78px}
+  #sideBtns{top:298px}
+  #sideBtns button{font-size:17px;padding:10px 15px;min-width:152px}
+  .orb{width:122px;height:122px}.orb span{font-size:21px}
+  .skill{width:82px;height:82px;font-size:37px}
+  #chatBox{width:400px}#chatLog{height:112px;font-size:16.5px}
+  #targetInfo{font-size:20px;top:78px}
+  #toast{font-size:24px}
+}
+/* small / handheld: keep the cleaner look, tighter */
+@media(max-width:900px){
+  #topbar{font-size:14.5px;gap:8px;padding:7px 9px}
+  #topbar span{padding:3px 8px}
+  #minimap{width:112px;height:112px;top:56px;left:9px}
+  #sideBtns{top:180px;left:9px}
+  #sideBtns button{min-width:0;font-size:13.5px;padding:7px 9px}
+  .orb{width:72px;height:72px}.skill{width:54px;height:54px;font-size:25px}
+  #chatLog{height:66px;font-size:13.5px}
+}
+@media(pointer:coarse){
+  #chatBox{bottom:268px}
+  .orb{width:76px;height:76px}.skill{width:56px;height:56px}
+}
