@@ -1,4 +1,4 @@
-/* Real 3D client layer (Three.js, v3.0.0): WebGL canvas under the DOM HUD,
+/* Real 3D client layer (Three.js, v3.1.0): WebGL canvas under the DOM HUD,
    projected name/HP labels, floating damage numbers, combo readout.
    The 2D canvas stays as fallback (WebGL failure / setting off). */
 #game3d{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0;touch-action:none}

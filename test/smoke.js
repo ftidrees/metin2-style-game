@@ -458,7 +458,7 @@ class Client { constructor() { this.msgs = []; this.waiters = []; }
     A.lastState().you.warehouseCapacity === 40 && A.lastState().you.gold === goldBeforeExpand - 250);
   // ---- update system ----
   const v0 = await api('/api/version');
-  ok('version endpoint public + asset hashes', v0.status === 200 && v0.j.version === '3.0.0' && !!v0.j.assets['/game.js']);
+  ok('version endpoint public + asset hashes', v0.status === 200 && v0.j.version === '3.1.0' && !!v0.j.assets['/game.js']);
   // ---- Steam Deck support ----
   ok('steam deck assets in version hashes', !!v0.j.assets['/steamdeck.js'] && !!v0.j.assets['/steamdeck.css']);
   const deckJs = await (await fetch(BASE + '/steamdeck.js')).text();
@@ -545,22 +545,28 @@ class Client { constructor() { this.msgs = []; this.waiters = []; }
     three3dJs.includes('render3d') && three3dJs.includes('setEnabled') &&
     three3dJs.includes("params.get('3d')") && gfxJs.includes('THREE3D.active') &&
     detailsJs.includes('mode3d') && oledJs.includes('THREE3D.active'));
+  ok('3d upscale: ultra preset + supersampling budget + grade pass + sharper textures',
+    three3dJs.includes("'ultra'") && three3dJs.includes('maxPixels') &&
+    three3dJs.includes('renderScale') && three3dJs.includes('gradePass') &&
+    three3dJs.includes('bumpMap') && three3dJs.includes('Math.min(16') &&
+    three3dJs.includes("makeTex('ground:' + terrain, 1024") &&
+    three3dJs.includes('shadow: 4096'));
   const pubNoAuth = await api('/api/admin/publish-update', { version: '3.1.0', notes: 'x' });
   ok('publish without login rejected', pubNoAuth.status === 401);
-  const pubNonAdmin = await api('/api/admin/publish-update', { version: '3.1.0', notes: 'x' }, b.j.token);
+  const pubNonAdmin = await api('/api/admin/publish-update', { version: '3.2.0', notes: 'x' }, b.j.token);
   ok('publish by non-admin rejected', pubNonAdmin.status === 403);
   const pubBad = await api('/api/admin/publish-update', { version: 'banana', notes: 'x' }, a.j.token);
-  const pubSame = await api('/api/admin/publish-update', { version: '3.0.0', notes: 'x' }, a.j.token);
+  const pubSame = await api('/api/admin/publish-update', { version: '3.1.0', notes: 'x' }, a.j.token);
   ok('publish invalid/not-higher version rejected', pubBad.status === 400 && pubSame.status === 400);
-  const pub = await api('/api/admin/publish-update', { version: '3.1.0', notes: 'تحديث اختبار' }, a.j.token);
-  ok('admin publishes update 3.1.0', pub.status === 200 && pub.j.update.version === '3.1.0');
-  const updMsg = await B.waitFor(m => m.t === 'update' && m.version === '3.1.0');
+  const pub = await api('/api/admin/publish-update', { version: '3.2.0', notes: 'تحديث اختبار' }, a.j.token);
+  ok('admin publishes update 3.2.0', pub.status === 200 && pub.j.update.version === '3.2.0');
+  const updMsg = await B.waitFor(m => m.t === 'update' && m.version === '3.2.0');
   ok('connected players notified of update via WS', updMsg.notes === 'تحديث اختبار');
   const v1 = await api('/api/version');
-  ok('version endpoint shows published update', v1.j.version === '3.1.0' && v1.j.notes === 'تحديث اختبار' && !!v1.j.publishedAt);
+  ok('version endpoint shows published update', v1.j.version === '3.2.0' && v1.j.notes === 'تحديث اختبار' && !!v1.j.publishedAt);
   const sw = await fetch(BASE + '/sw.js'); const swText = await sw.text();
   ok('service worker served with published version injected', sw.status === 200 &&
-    swText.includes("three-kingdoms-' + VERSION") && swText.includes("'3.1.0'") && !swText.includes('__GAME_VERSION__'));
+    swText.includes("three-kingdoms-' + VERSION") && swText.includes("'3.2.0'") && !swText.includes('__GAME_VERSION__'));
   const icon = await fetch(BASE + '/icon-192.png');
   const man = await (await fetch(BASE + '/manifest.webmanifest')).json();
   ok('PWA manifest + PNG icons served', icon.status === 200 && man.icons.some(i => i.sizes === '512x512'));
@@ -568,34 +574,34 @@ class Client { constructor() { this.msgs = []; this.waiters = []; }
   const updAcct = await api('/api/register', { user: 'updplayer', pass: 'pass123456' });
   const updChar = await api('/api/characters', { name: 'لاعب_التحديث', cls: 'warrior', gender: 'male' }, updAcct.j.token);
   const optClient = new Client();
-  const optJoin = await optClient.connect(updAcct.j.token, updChar.j.character.id, '3.0.0');
+  const optJoin = await optClient.connect(updAcct.j.token, updChar.j.character.id, '3.1.0');
   ok('optional update: client above floor (none) still enters', optJoin.t === 'joined' && v1.j.minVersion === null);
   optClient.ws.close(); await sleep(250);
-  const pubMinBad = await api('/api/admin/publish-update', { version: '3.2.0', notes: 'x', minVersion: 'banana' }, a.j.token);
-  const pubMinHigh = await api('/api/admin/publish-update', { version: '3.2.0', notes: 'x', minVersion: '3.3.0' }, a.j.token);
+  const pubMinBad = await api('/api/admin/publish-update', { version: '3.3.0', notes: 'x', minVersion: 'banana' }, a.j.token);
+  const pubMinHigh = await api('/api/admin/publish-update', { version: '3.3.0', notes: 'x', minVersion: '3.4.0' }, a.j.token);
   ok('publish invalid minVersion rejected', pubMinBad.status === 400 && pubMinHigh.status === 400);
-  const pubForced = await api('/api/admin/publish-update', { version: '3.2.0', notes: 'تحديث إجباري اختبار', minVersion: '3.1.0' }, a.j.token);
-  ok('admin publishes forced update 3.2.0 min 3.1.0', pubForced.status === 200 && pubForced.j.update.minVersion === '3.1.0');
-  const forcedMsg = await B.waitFor(m => m.t === 'update' && m.version === '3.2.0');
-  ok('connected players notified of forced update + minVersion', forcedMsg.minVersion === '3.1.0');
+  const pubForced = await api('/api/admin/publish-update', { version: '3.3.0', notes: 'تحديث إجباري اختبار', minVersion: '3.2.0' }, a.j.token);
+  ok('admin publishes forced update 3.3.0 min 3.2.0', pubForced.status === 200 && pubForced.j.update.minVersion === '3.2.0');
+  const forcedMsg = await B.waitFor(m => m.t === 'update' && m.version === '3.3.0');
+  ok('connected players notified of forced update + minVersion', forcedMsg.minVersion === '3.2.0');
   const vForced = await api('/api/version');
-  ok('version endpoint shows minVersion', vForced.j.version === '3.2.0' && vForced.j.minVersion === '3.1.0');
+  ok('version endpoint shows minVersion', vForced.j.version === '3.3.0' && vForced.j.minVersion === '3.2.0');
   const oldClient = new Client();
-  const oldJoin = await oldClient.connect(updAcct.j.token, updChar.j.character.id, '3.0.0');
+  const oldJoin = await oldClient.connect(updAcct.j.token, updChar.j.character.id, '3.1.0');
   ok('old client below minVersion rejected with forceUpdate', oldJoin.t === 'forceUpdate' &&
-    oldJoin.version === '3.2.0' && oldJoin.minVersion === '3.1.0' && oldJoin.notes === 'تحديث إجباري اختبار' &&
+    oldJoin.version === '3.3.0' && oldJoin.minVersion === '3.2.0' && oldJoin.notes === 'تحديث إجباري اختبار' &&
     !oldClient.msgs.some(m => m.t === 'joined'));
   const noVerClient = new Client();
   const noVerJoin = await noVerClient.connect(updAcct.j.token, updChar.j.character.id, 'banana');
   ok('client without valid version rejected when forced', noVerJoin.t === 'forceUpdate');
   const newClient = new Client();
-  const newJoin = await newClient.connect(updAcct.j.token, updChar.j.character.id, '3.2.0');
+  const newJoin = await newClient.connect(updAcct.j.token, updChar.j.character.id, '3.3.0');
   ok('updated client enters after forced update', newJoin.t === 'joined');
   newClient.ws.close(); await sleep(250);
   // details layer: NPCs, starter quests, titles, stats, clear errors
   const detAcct = await api('/api/register', { user: 'detailplayer', pass: 'pass123456' });
   const detChar = await api('/api/characters', { name: 'بطل_التفاصيل', cls: 'archer', gender: 'male' }, detAcct.j.token);
-  const DC = new Client(); await DC.connect(detAcct.j.token, detChar.j.character.id, '3.2.0'); // at forced version published above (floor 3.1.0)
+  const DC = new Client(); await DC.connect(detAcct.j.token, detChar.j.character.id, '3.3.0'); // at forced version published above (floor 3.2.0)
   const stDet = await DC.waitFor(m => m.t === 'state' && m.you.quest);
   ok('details: state has quest/title/lifetime/stats/serverTime',
     stDet.you.quest.current.id === 'talk_guide' && !!stDet.you.title &&
@@ -634,8 +640,8 @@ class Client { constructor() { this.msgs = []; this.waiters = []; }
   const charsBlue = await api('/api/characters', null, reloginBlue.j.token);
   ok('blue character+kingdom persist after restart', charsBlue.j.characters.length === 1 && charsBlue.j.characters[0].kingdom === 'blue');
   const vAfter = await api('/api/version');
-  ok('published update + minVersion persist after restart', vAfter.j.version === '3.2.0' && vAfter.j.minVersion === '3.1.0');
-  const pubClear = await api('/api/admin/publish-update', { version: '3.3.0', notes: 'إلغاء الإجبار', minVersion: '0.0.0' }, relogin.j.token);
+  ok('published update + minVersion persist after restart', vAfter.j.version === '3.3.0' && vAfter.j.minVersion === '3.2.0');
+  const pubClear = await api('/api/admin/publish-update', { version: '3.4.0', notes: 'إلغاء الإجبار', minVersion: '0.0.0' }, relogin.j.token);
   const vClear = await api('/api/version');
   ok('admin can clear forced floor with minVersion 0.0.0', pubClear.status === 200 && vClear.j.minVersion === null);
   const A2 = new Client(); await A2.connect(relogin.j.token, chars.j.characters[0].id);
@@ -662,7 +668,7 @@ class Client { constructor() { this.msgs = []; this.waiters = []; }
   ok('admin status configured + session valid', admStatus1.j.configured === true && admStatus1.j.authed === true);
   const setupAgain = await api('/api/admin/setup', { user: 'otheradmin', pass: 'ownerpass12345', setupCode: 'smoke-setup-code' });
   ok('second admin setup rejected', setupAgain.status === 409);
-  const legacyPub = await api('/api/admin/publish-update', { version: '3.3.0', notes: 'x' }, relogin.j.token);
+  const legacyPub = await api('/api/admin/publish-update', { version: '3.4.0', notes: 'x' }, relogin.j.token);
   ok('legacy first-account admin can no longer publish', legacyPub.status === 403);
   const relogin2 = await api('/api/login', { user: 'admin1', pass: 'pass123456' });
   ok('player login no longer carries admin', relogin2.j.admin === false);
@@ -673,8 +679,8 @@ class Client { constructor() { this.msgs = []; this.waiters = []; }
   const admLoginWrong = await api('/api/admin/login', { user: 'owneradmin', pass: 'wrongpass12345' });
   const admLogin = await api('/api/admin/login', { user: 'owneradmin', pass: 'ownerpass12345' });
   ok('admin login wrong rejected, correct accepted', admLoginWrong.status === 401 && admLogin.status === 200 && !!admLogin.j.adminToken);
-  const admPub = await api('/api/admin/publish-update', { version: '3.4.0', notes: 'نشر بحساب المدير' }, null, admLogin.j.adminToken);
-  ok('publish with admin account session only', admPub.status === 200 && admPub.j.update.version === '3.4.0');
+  const admPub = await api('/api/admin/publish-update', { version: '3.5.0', notes: 'نشر بحساب المدير' }, null, admLogin.j.adminToken);
+  ok('publish with admin account session only', admPub.status === 200 && admPub.j.update.version === '3.5.0');
   const homeAdm = await (await fetch(BASE + '/')).text();
   ok('admin tool UI served (setup/login/change-password)',
     homeAdm.includes('id="adminTool"') && homeAdm.includes('id="adminSetupBtn"') &&
@@ -714,7 +720,7 @@ class Client { constructor() { this.msgs = []; this.waiters = []; }
   const chOk = await api('/api/admin/change-password',
     { currentPass: 'ownerpass12345', newPass: 'newownerpass123' }, null, admLoginFresh.j.adminToken);
   ok('admin change-password checks current + strength', chWrong.status === 401 && chWeak.status === 400 && chOk.status === 200 && !!chOk.j.adminToken);
-  const oldTokPub = await api('/api/admin/publish-update', { version: '3.5.0', notes: 'x' }, null, admLoginFresh.j.adminToken);
+  const oldTokPub = await api('/api/admin/publish-update', { version: '3.6.0', notes: 'x' }, null, admLoginFresh.j.adminToken);
   ok('old admin session invalid after password change', oldTokPub.status === 403);
   const loginOldPw = await api('/api/admin/login', { user: 'owneradmin', pass: 'ownerpass12345' });
   const loginNewPw = await api('/api/admin/login', { user: 'owneradmin', pass: 'newownerpass123' });
