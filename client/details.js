@@ -395,7 +395,7 @@
       '<label>جودة الرسوم <select id="setQuality">' +
       '<option value="low">منخفضة (بطارية)</option><option value="medium">متوسطة</option>' +
        '<option value="high">عالية (Upscale)</option><option value="ultra">فائقة Ultra (تلفزيون/PC)</option></select></label>' +
-      '<p class="sub">العالية ترفع دقة الرسم الداخلية فوق دقة الشاشة بحد آمن للأداء، وUltra للتلفزيون والكمبيوتر القوي. على ROG Ally جرّب العالية أولًا.</p>' +
+      '<p class="sub">العالية Extra Upscale ترفع دقة الرسم الداخلية حتى 1.45× بحد آمن للأداء، وUltra حتى 1.9× للتلفزيون والكمبيوتر القوي. على ROG Ally جرّب العالية أولًا، وخفّض لمتوسطة إذا لاحظت هبوط إطارات بالقرية الموسعة.</p>' +
       '<h3>🎮 Steam Deck والأداء</h3>' +
       '<p class="sub" id="deckInfo"></p>' +
       '<label>وضع Steam Deck <select id="setDeckMode">' +

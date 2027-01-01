@@ -18,7 +18,7 @@
     if (params.get('3d') === '1') return true;
     return settings().render3d !== 'off';
   }
-  const api = window.THREE3D = { active: false, version: '3.1.0', ready: false,
+  const api = window.THREE3D = { active: false, version: '3.2.0', ready: false,
     project: () => null, cameraBasis: null, setEnabled: null, stats: () => ({}) };
   if (typeof THREE === 'undefined' || !window.WORLD) return;
 
@@ -37,10 +37,10 @@
   const Q = () => quality() === 'low'
     ? { pr: 1, ss: 1, maxPixels: 1300000, shadow: 0, bloom: false, grass: 0, deco: 0.45, labels: 850, weather: 0, grade: 0 }
     : quality() === 'medium'
-      ? { pr: 1.5, ss: 1, maxPixels: 3200000, shadow: 1536, bloom: false, grass: 1100, deco: 0.8, labels: 1150, weather: 450, grade: 0.35 }
+      ? { pr: 1.5, ss: 1.12, maxPixels: 3800000, shadow: 2048, bloom: false, grass: 1500, deco: 0.85, labels: 1200, weather: 550, grade: 0.45 }
       : quality() === 'ultra'
-        ? { pr: 2.5, ss: 1.75, maxPixels: 14500000, shadow: 4096, bloom: true, grass: 4200, deco: 1.18, labels: 1500, weather: 1400, grade: 1 }
-        : { pr: 2, ss: 1.35, maxPixels: 9200000, shadow: 3072, bloom: true, grass: 2600, deco: 1, labels: 1350, weather: 1000, grade: 0.75 };
+        ? { pr: 2.5, ss: 1.9, maxPixels: 17000000, shadow: 4096, bloom: true, grass: 5200, deco: 1.25, labels: 1600, weather: 1600, grade: 1 }
+        : { pr: 2, ss: 1.45, maxPixels: 10500000, shadow: 3072, bloom: true, grass: 3200, deco: 1.05, labels: 1450, weather: 1100, grade: 0.82 };
 
   // ---------- renderer / scene / camera ----------
   let renderer;
@@ -54,11 +54,11 @@
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = 1.02;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(0xcfe4f2, 1350, 5200);
+  scene.fog = new THREE.Fog(0xcfe4f2, 1550, 5800);
   const camera = new THREE.PerspectiveCamera(55, 1, 4, 9000);
   const hemi = new THREE.HemisphereLight(0xbfd9ff, 0x5a6b45, 0.92); scene.add(hemi);
   const fill = new THREE.DirectionalLight(0xbfd4ff, 0.32);
@@ -66,10 +66,10 @@
   const sun = new THREE.DirectionalLight(0xfff2d8, 2.6);
   sun.castShadow = true;
   sun.shadow.mapSize.set(3072, 3072);
-  sun.shadow.camera.left = -680; sun.shadow.camera.right = 680;
-  sun.shadow.camera.top = 680; sun.shadow.camera.bottom = -680;
+  sun.shadow.camera.left = -840; sun.shadow.camera.right = 840;
+  sun.shadow.camera.top = 840; sun.shadow.camera.bottom = -840;
   sun.shadow.camera.near = 100; sun.shadow.camera.far = 4200;
-  sun.shadow.bias = -0.00035; sun.shadow.normalBias = 1.35; sun.shadow.radius = 3;
+  sun.shadow.bias = -0.00028; sun.shadow.normalBias = 1.15; sun.shadow.radius = 4;
   scene.add(sun); scene.add(sun.target);
   const moonLight = new THREE.DirectionalLight(0x8fb4ff, 0); scene.add(moonLight);
 
@@ -158,13 +158,13 @@
   };
   function groundTex(terrain) {
     const p = PAL[terrain] || PAL.green;
-    return makeTex('ground:' + terrain, 1024, (g, s) => {
+    return makeTex('ground:' + terrain, 2048, (g, s) => {
       g.fillStyle = p.ground; g.fillRect(0, 0, s, s);
-      speckle(g, s, [p.g2, p.g3, p.dirt], 5200, 3, 30, terrain.length * 977 + 13);
+      speckle(g, s, [p.g2, p.g3, p.dirt], 9000, 3, 34, terrain.length * 977 + 13);
       const rnd = rng(terrain.length * 331 + 7);
       if (terrain === 'green') {
         g.strokeStyle = 'rgba(90,160,70,.55)'; g.lineWidth = 1.6;
-        for (let i = 0; i < 3200; i++) { const x = rnd() * s, y = rnd() * s;
+        for (let i = 0; i < 6200; i++) { const x = rnd() * s, y = rnd() * s;
           g.beginPath(); g.moveTo(x, y);
           g.quadraticCurveTo(x + 2, y - 7, x + (rnd() * 9 - 4.5), y - 11 - rnd() * 8); g.stroke(); }
       } else if (terrain === 'snow' || terrain === 'icecave') {
@@ -189,9 +189,9 @@
   }
   function cobbleTex(terrain) {
     const p = PAL[terrain] || PAL.green;
-    return makeTex('cobble:' + terrain, 1024, (g, s) => {
+    return makeTex('cobble:' + terrain, 2048, (g, s) => {
       g.fillStyle = p.plaza; g.fillRect(0, 0, s, s);
-      const rnd = rng(terrain.length * 613 + 3), cell = 128;
+      const rnd = rng(terrain.length * 613 + 3), cell = 170;
       for (let y = 0; y < s / cell; y++) for (let x = -1; x < s / cell; x++) {
         const ox = (y % 2) * cell * 0.5;
         g.fillStyle = [p.plaza, p.street, p.dirt][Math.floor(rnd() * 3)];
@@ -201,14 +201,14 @@
         g.beginPath(); g.roundRect(x * cell + ox + 8, y * cell + 7, cell - 18, (cell - 7) * 0.38, 9); g.fill();
       }
       g.globalAlpha = 1;
-      speckle(g, s, [p.dirt, p.street], 1500, 1, 7, 99);
+      speckle(g, s, [p.dirt, p.street], 3200, 1, 9, 99);
     }, 14, 14);
   }
-  const plasterTex = () => makeTex('plaster', 512, (g, s) => {
+  const plasterTex = () => makeTex('plaster', 1024, (g, s) => {
     g.fillStyle = '#e9dcc2'; g.fillRect(0, 0, s, s);
-    speckle(g, s, ['#dfcfae', '#f2e8d2', '#d3bf98', '#c9b184'], 2200, 2, 16, 41);
+    speckle(g, s, ['#dfcfae', '#f2e8d2', '#d3bf98', '#c9b184'], 4200, 2, 20, 41);
   }, 2, 1);
-  const woodTex = () => makeTex('wood', 512, (g, s) => {
+  const woodTex = () => makeTex('wood', 1024, (g, s) => {
     g.fillStyle = '#7a5636'; g.fillRect(0, 0, s, s);
     const rnd = rng(17);
     for (let x = 0; x < s; x += 64) {
@@ -222,7 +222,7 @@
     }
   }, 1, 1);
   function roofTex(color, dark) {
-    return makeTex('roof:' + color, 512, (g, s) => {
+    return makeTex('roof:' + color, 1024, (g, s) => {
       g.fillStyle = color; g.fillRect(0, 0, s, s);
       const rnd = rng(color.length * 101 + 5);
       for (let y = 0; y < s; y += 42) for (let x = -28; x < s; x += 48) {
@@ -236,18 +236,18 @@
       g.globalAlpha = 1;
     }, 3, 2);
   }
-  const stoneTex = () => makeTex('stone', 512, (g, s) => {
+  const stoneTex = () => makeTex('stone', 1024, (g, s) => {
     g.fillStyle = '#8b8b90'; g.fillRect(0, 0, s, s);
-    speckle(g, s, ['#7a7a80', '#9a9aa0', '#6e6e74', '#a8a8ae'], 2800, 2, 18, 23);
+    speckle(g, s, ['#7a7a80', '#9a9aa0', '#6e6e74', '#a8a8ae'], 5200, 2, 22, 23);
     const rnd = rng(29); g.strokeStyle = 'rgba(40,40,46,.5)'; g.lineWidth = 2;
     for (let y = 0; y <= s; y += 74) { g.beginPath(); g.moveTo(0, y); g.lineTo(s, y); g.stroke();
       for (let x = (y / 74 % 2) * 62; x < s; x += 124) { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 74); g.stroke(); } }
   }, 2, 1);
-  const waterTex = () => makeTex('water', 512, (g, s) => {
+  const waterTex = () => makeTex('water', 1024, (g, s) => {
     g.fillStyle = '#2a7fc4'; g.fillRect(0, 0, s, s);
     const rnd = rng(31);
     g.strokeStyle = 'rgba(200,238,255,.5)'; g.lineWidth = 2;
-    for (let i = 0; i < 260; i++) { const x = rnd() * s, y = rnd() * s, w = 18 + rnd() * 72;
+    for (let i = 0; i < 520; i++) { const x = rnd() * s, y = rnd() * s, w = 18 + rnd() * 96;
       g.globalAlpha = 0.18 + rnd() * 0.4;
       g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + w / 2, y - 4 - rnd() * 5, x + w, y); g.stroke(); }
     g.globalAlpha = 1;
@@ -290,16 +290,17 @@
   // ---------- shared geometry / material helpers ----------
   const GEO = {
     box: new THREE.BoxGeometry(1, 1, 1),
-    cyl: new THREE.CylinderGeometry(0.5, 0.5, 1, 14),
+    cyl: new THREE.CylinderGeometry(0.5, 0.5, 1, 20),
     cyl6: new THREE.CylinderGeometry(0.5, 0.5, 1, 6),
-    cone: new THREE.ConeGeometry(0.5, 1, 14),
+    cone: new THREE.ConeGeometry(0.5, 1, 20),
     cone6: new THREE.ConeGeometry(0.5, 1, 6),
-    sphere: new THREE.SphereGeometry(0.5, 20, 15),
+    sphere: new THREE.SphereGeometry(0.5, 28, 20),
     ico: new THREE.IcosahedronGeometry(0.5, 1),
+    ico2: new THREE.IcosahedronGeometry(0.5, 2),
     octa: new THREE.OctahedronGeometry(0.5, 0),
-    torus: new THREE.TorusGeometry(0.5, 0.07, 12, 40),
-    circle: new THREE.CircleGeometry(0.5, 64),
-    ring: new THREE.RingGeometry(0.42, 0.5, 72),
+    torus: new THREE.TorusGeometry(0.5, 0.07, 14, 56),
+    circle: new THREE.CircleGeometry(0.5, 96),
+    ring: new THREE.RingGeometry(0.42, 0.5, 96),
   };
   const matCache = {};
   function mat(color, o) {
@@ -435,7 +436,8 @@
     const W = b.w, D = b.h, wallH = b.type === 'house' ? 86 : 98;
     const roofMat = new THREE.MeshStandardMaterial({
       map: roofTex(king.roof, king.roofDark), bumpMap: roofTex(king.roof, king.roofDark), bumpScale: 0.8, roughness: 0.78 });
-    const wallMat = texturedMat(plasterTex(), 0.9, 0.35);
+    const wallMat = texturedMat(plasterTex(), 0.9, 0.42);
+    wallMat.color.setHSL(0.1, 0.16, 0.9 + hash(b.x * 3 + b.y) * 0.1); // subtle per-building tint
     const woodMat = texturedMat(woodTex(), 0.84, 0.55);
     const stoneMat = texturedMat(stoneTex(), 0.94, 0.8);
     const darkWood = mat(0x4a3420, { rough: 0.9 });
@@ -447,6 +449,27 @@
     box(darkWood, 0, 18 + wallH - 5, D / 2 + 1, W + 4, 10, 6, g);
     box(darkWood, 0, 30, D / 2 + 1, W + 4, 9, 6, g);
     box(darkWood, 0, 18 + wallH - 5, -D / 2 - 1, W + 4, 10, 6, g);
+    // extra upscale detail: stone quoins, side timber bands, porch posts,
+    // roof ridge tiles and a dormer on houses (all shared geometry/materials)
+    for (const sx of [-1, 1]) {
+      box(darkWood, sx * (W / 2 + 1), 18 + wallH - 5, 0, 6, 10, D + 4, g);
+      box(darkWood, sx * (W / 2 + 1), 30, 0, 6, 9, D + 4, g);
+      for (let q = 0; q < 4; q++)
+        box(stoneMat, sx * (W / 2 + 2), 28 + q * 24, D / 2 + 2, 13, 15, 13, g);
+      const post = mesh(GEO.cyl, darkWood, sx * (W * 0.38), 58, D / 2 + 48, 9, 116, 9, g);
+      post.castShadow = true;
+      box(stoneMat, sx * (W * 0.38), 7, D / 2 + 48, 24, 14, 24, g);
+    }
+    box(woodMat, 0, 118, D / 2 + 30, W * 0.88, 7, 76, g).rotation.x = 0.3;
+    for (let i = -4; i <= 4; i++)
+      mesh(GEO.cyl, roofMat, i * W * 0.055, 18 + wallH + 72, 0, 13, 15, 13, g, false)
+        .rotation.z = Math.PI / 2;
+    if (b.type === 'house') {
+      box(wallMat, 0, 18 + wallH + 34, D * 0.24, 54, 48, 48, g);
+      const dormer = hipRoof(76, 66, 34, roofMat);
+      dormer.position.set(0, 18 + wallH + 58, D * 0.24); g.add(dormer);
+      box(anim.windowMat, 0, 18 + wallH + 36, D * 0.24 + 26, 28, 32, 4, g, false);
+    }
     // roof: eave slab + hip roof + ridge + upturned corners (+ upper tier for shops)
     box(darkWood, 0, 18 + wallH + 3, 0, W + 34, 8, D + 34, g);
     const roof = hipRoof(W + 40, D + 40, 58, roofMat);
@@ -733,20 +756,42 @@
       const vDisc = new THREE.Mesh(GEO.circle, texturedMat(cobbleTex(map.terrain), 1, 0.65,
         { transparent: true, opacity: 0.5 }));
       vDisc.rotation.x = -Math.PI / 2;
-      vDisc.position.set(v.x, 1.2, v.y); vDisc.scale.set(v.r * 2.25, v.r * 2.25, 1);
+      vDisc.position.set(v.x, 1.2, v.y); vDisc.scale.set(v.r * 2.08, v.r * 2.08, 1);
       vDisc.receiveShadow = true; g.add(vDisc);
       const plaza = new THREE.Mesh(GEO.circle, texturedMat(cobbleTex(map.terrain), 0.94, 0.85));
       plaza.rotation.x = -Math.PI / 2;
       plaza.position.set(map.safe.x, 2.4, map.safe.y);
-      plaza.scale.set(map.safe.r * 2.7, map.safe.r * 2.7, 1);
+      plaza.scale.set(map.safe.r * 2.42, map.safe.r * 2.42, 1);
       plaza.receiveShadow = true; g.add(plaza);
       const roadMat = texturedMat(cobbleTex(map.terrain), 0.98, 0.75);
-      const roadNS = new THREE.Mesh(new THREE.PlaneGeometry(168, map.h), roadMat);
+      const roadNS = new THREE.Mesh(new THREE.PlaneGeometry(224, map.h), roadMat);
       roadNS.rotation.x = -Math.PI / 2; roadNS.position.set(v.x, 1.7, map.h / 2);
       roadNS.receiveShadow = true; g.add(roadNS);
-      const roadEW = new THREE.Mesh(new THREE.PlaneGeometry(map.w * 0.62, 150), roadMat);
+      const roadEW = new THREE.Mesh(new THREE.PlaneGeometry(v.r * 2.25, 204), roadMat);
       roadEW.rotation.x = -Math.PI / 2; roadEW.position.set(v.x, 1.6, v.y);
       roadEW.receiveShadow = true; g.add(roadEW);
+      // v3.2 expanded-village avenues: a broad ring road around the service
+      // districts plus four diagonal streets to the residential quarters.
+      const ringRoad = new THREE.Mesh(new THREE.RingGeometry(v.r * 0.62, v.r * 0.76, 96), roadMat);
+      ringRoad.rotation.x = -Math.PI / 2; ringRoad.position.set(v.x, 1.85, v.y);
+      ringRoad.receiveShadow = true; g.add(ringRoad);
+      for (const a of [Math.PI / 4, 3 * Math.PI / 4, 5 * Math.PI / 4, 7 * Math.PI / 4]) {
+        const diag = new THREE.Mesh(new THREE.PlaneGeometry(v.r * 0.92, 126), roadMat);
+        diag.rotation.x = -Math.PI / 2; diag.rotation.z = -a;
+        diag.position.set(v.x + Math.cos(a) * v.r * 0.58, 1.75, v.y + Math.sin(a) * v.r * 0.58);
+        diag.receiveShadow = true; g.add(diag);
+      }
+      // district ground patches: market east/west, gardens south, homes north
+      const patch = (x, y, rx, ry, col, op) => {
+        const m = new THREE.Mesh(GEO.circle, new THREE.MeshStandardMaterial({
+          color: col, roughness: 1, transparent: true, opacity: op }));
+        m.rotation.x = -Math.PI / 2; m.position.set(x, 2.05, y);
+        m.scale.set(rx * 2, ry * 2, 1); m.receiveShadow = true; g.add(m);
+      };
+      patch(v.x - v.r * 0.62, v.y, 300, 330, 0x9a7d55, 0.34);
+      patch(v.x + v.r * 0.62, v.y, 300, 330, 0x9a7d55, 0.34);
+      patch(v.x, v.y + v.r * 0.68, 520, 230, 0x4d7a3c, 0.3);
+      patch(v.x, v.y - v.r * 0.68, 560, 220, 0x8a7a5c, 0.26);
       // plaza medallion rings
       for (const [r, col] of [[map.safe.r * 0.62, king.color], [map.safe.r * 0.4, '#f2c14e']]) {
         const ring = new THREE.Mesh(GEO.ring, mat(new THREE.Color(col).getHex(), { rough: 0.7 }));
@@ -766,26 +811,29 @@
     safeRing.rotation.x = Math.PI / 2;
     safeRing.position.set(map.safe.x, 5, map.safe.y); g.add(safeRing);
     anim.safeRing = safeRing;
-    const nLamp = map.buildings.length ? 10 : 6;
+    const nLamp = map.buildings.length ? 14 : 6;
     for (let i = 0; i < nLamp; i++) {
       const a = i / nLamp * TAU;
       g.add(lanternPost(map.safe.x + Math.cos(a) * (map.safe.r + 26),
         map.safe.y + Math.sin(a) * (map.safe.r + 26), king, 124));
     }
     if (map.buildings.length) {
-      for (let i = -3; i <= 3; i++) { if (!i) continue;
-        g.add(lanternPost(v.x - 104, v.y + i * 168, king, 112));
-        g.add(lanternPost(v.x + 104, v.y + i * 168, king, 112));
-        for (const sz of [-1, 1]) {
+      for (let i = -4; i <= 4; i++) { if (!i) continue;
+        g.add(lanternPost(v.x - 132, v.y + i * 196, king, 118));
+        g.add(lanternPost(v.x + 132, v.y + i * 196, king, 118));
+        g.add(lanternPost(v.x + i * 196, v.y - 122, king, 112));
+        g.add(lanternPost(v.x + i * 196, v.y + 122, king, 112));
+        if (Math.abs(i) <= 3) for (const sz of [-1, 1]) {
           const pole = mesh(GEO.cyl, mat(0x3d2a18, { rough: 0.9 }),
-            v.x + i * 178, 86, v.y + sz * 104, 7, 172, 7, g);
+            v.x + i * 238, 92, v.y + sz * 128, 7, 184, 7, g);
           pole.castShadow = true;
-          const flag = makeFlag(king, 62, 96);
-          flag.position.set(v.x + i * 178, 168, v.y + sz * 104);
+          const flag = makeFlag(king, 66, 102);
+          flag.position.set(v.x + i * 238, 178, v.y + sz * 128);
           flag.rotation.y = sz > 0 ? Math.PI / 2 : -Math.PI / 2;
           g.add(flag);
         }
       }
+      buildVillageDistricts(map, king, pal, g, decoHigh);
       buildFountain(map, king, g);
       buildStalls(map, king, g);
     }
@@ -872,14 +920,14 @@
   function buildFountain(map, king, g) {
     const x = map.safe.x, y = map.safe.y;
     const stoneMat = new THREE.MeshStandardMaterial({ map: stoneTex(), roughness: 0.9 });
-    const basin = mesh(GEO.cyl, stoneMat, x, 26, y, 210, 52, 210, g);
+    const basin = mesh(GEO.cyl, stoneMat, x, 28, y, 258, 56, 258, g);
     basin.castShadow = true;
-    const rim = mesh(GEO.torus, stoneMat, x, 54, y, 212, 212, 26, g);
-    rim.rotation.x = Math.PI / 2; rim.scale.set(212, 212, 30);
+    const rim = mesh(GEO.torus, stoneMat, x, 58, y, 260, 260, 30, g);
+    rim.rotation.x = Math.PI / 2; rim.scale.set(260, 260, 34);
     const water = new THREE.Mesh(GEO.circle, new THREE.MeshStandardMaterial({
       map: waterTex(), color: 0x2a8fd4, transparent: true, opacity: 0.88, roughness: 0.15 }));
     water.rotation.x = -Math.PI / 2; water.position.set(x, 50, y);
-    water.scale.set(196, 196, 1); g.add(water);
+    water.scale.set(242, 242, 1); g.add(water);
     anim.waters.push(water.material);
     mesh(GEO.cyl, stoneMat, x, 92, y, 34, 92, 34, g);
     const bowl = mesh(GEO.cyl, stoneMat, x, 142, y, 104, 20, 104, g);
@@ -905,9 +953,9 @@
     light.position.set(x, 190, y); g.add(light);
     anim.fires.push({ light, base: 0.85, plaza: true, x, y });
     // benches around the fountain
-    for (let i = 0; i < 6; i++) {
-      const a = i / 6 * TAU + 0.3;
-      const bx = x + Math.cos(a) * 168, by = y + Math.sin(a) * 168;
+    for (let i = 0; i < 8; i++) {
+      const a = i / 8 * TAU + 0.3;
+      const bx = x + Math.cos(a) * 218, by = y + Math.sin(a) * 218;
       const bench = new THREE.Group(); bench.position.set(bx, 0, by);
       bench.rotation.y = -a + Math.PI / 2; g.add(bench);
       const wood = texturedMat(woodTex(), 0.86, 0.55);
@@ -917,11 +965,115 @@
       box(mat(0x3d2a18, { rough: 0.9 }), 38, 12, 0, 8, 24, 26, bench);
     }
   }
+  // v3.2 district dressing for the expanded village: instanced avenue trees,
+  // garden fences/flower beds, market carts, notice board, training yard and
+  // wells. Positions are relative to the village centre and scaled by its
+  // radius, so starter and second-map villages share the same districts.
+  function buildVillageDistricts(map, king, pal, g, decoHigh) {
+    const v = map.village, k = v.r / 860;
+    const P = (x, y) => [v.x + x * k, v.y + y * k];
+    const wood = texturedMat(woodTex(), 0.88, 0.55);
+    const darkWood = mat(0x4a3420, { rough: 0.92 });
+    const stoneMat = texturedMat(stoneTex(), 0.94, 0.8);
+    // avenue / district trees (instanced trunks + layered canopies)
+    const treeSpots = [[-655,-365],[655,-365],[-685,435],[685,435],[-335,-655],[335,-655],
+      [-445,700],[445,700],[-845,-20],[845,-20],[-205,-765],[205,-765],[-845,520],[845,520]];
+    const dummy = new THREE.Object3D();
+    const trunks = new THREE.InstancedMesh(GEO.cyl, mat(pal.trunk, { rough: 1 }), treeSpots.length);
+    treeSpots.forEach(([ox, oy], i) => { const [x, y] = P(ox, oy);
+      dummy.position.set(x, 62, y); dummy.scale.set(22, 124, 22);
+      dummy.rotation.set(0, hash(i * 7 + v.x) * TAU, 0); dummy.updateMatrix();
+      trunks.setMatrixAt(i, dummy.matrix); });
+    trunks.castShadow = true; trunks.receiveShadow = true; g.add(trunks);
+    const canopyM = new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: true });
+    const blobs = [];
+    treeSpots.forEach(([ox, oy], ti) => { for (let i = 0; i < 5; i++) blobs.push({ ox, oy, ti, i }); });
+    const canopy = new THREE.InstancedMesh(GEO.ico2, canopyM, blobs.length);
+    const leafCols = [pal.leaf, pal.leaf2, pal.leaf3].map(c => new THREE.Color(c));
+    blobs.forEach((b, idx) => { const a = b.i / 5 * TAU + b.ti;
+      const [x, y] = P(b.ox + (b.i ? Math.cos(a) * 52 : 0), b.oy + (b.i ? Math.sin(a) * 52 : 0));
+      dummy.position.set(x, b.i ? 168 : 218, y);
+      const w = b.i ? 128 : 168; dummy.scale.set(w, w * 0.84, w);
+      dummy.rotation.set(hash(idx) * 0.6, a, 0); dummy.updateMatrix();
+      canopy.setMatrixAt(idx, dummy.matrix);
+      canopy.setColorAt(idx, leafCols[(b.i + b.ti) % 3]); });
+    canopy.instanceColor.needsUpdate = true;
+    canopy.castShadow = true; canopy.receiveShadow = true; g.add(canopy);
+    // flower beds + stone planters around the enlarged plaza
+    const flowerCols = [0xffd76a, 0xff9ad5, 0xffffff, 0xff8a6b, 0xb45cff];
+    for (let i = 0; i < 8; i++) {
+      const a = i / 8 * TAU + Math.PI / 8;
+      const [x, y] = P(Math.cos(a) * 318, Math.sin(a) * 318);
+      const bed = new THREE.Group(); bed.position.set(x, 0, y); bed.rotation.y = -a; g.add(bed);
+      box(stoneMat, 0, 12, 0, 118, 24, 44, bed);
+      box(mat(0x3d5a2c, { rough: 1 }), 0, 27, 0, 108, 10, 36, bed);
+      for (let j = 0; j < 9; j++)
+        mesh(GEO.ico2, mat(flowerCols[(i + j) % flowerCols.length], { rough: 0.65 }),
+          -44 + j * 11, 40, (j % 3 - 1) * 11, 13, 13, 13, bed, false);
+    }
+    // garden fences (south quarter) + residential front fences (north)
+    const fenceAt = (x1, y1, x2, y2) => { const [ax, ay] = P(x1, y1), [bx, by] = P(x2, y2);
+      fenceRun(g, ax, ay, bx, by); };
+    fenceAt(-560, 545, -300, 545); fenceAt(300, 545, 560, 545);
+    fenceAt(-560, 545, -560, 700); fenceAt(560, 545, 560, 700);
+    fenceAt(-690, -425, -430, -425); fenceAt(430, -425, 690, -425);
+    fenceAt(-880, 330, -880, 610); fenceAt(880, 330, 880, 610);
+    // market carts with goods
+    for (const sx of [-1, 1]) {
+      const [x, y] = P(sx * 565, 335);
+      const cart = new THREE.Group(); cart.position.set(x, 0, y);
+      cart.rotation.y = sx * 0.5; g.add(cart);
+      box(wood, 0, 52, 0, 150, 14, 86, cart);
+      box(wood, 0, 76, -40, 150, 42, 7, cart); box(wood, 0, 76, 40, 150, 42, 7, cart);
+      for (const wx of [-52, 52]) for (const wz of [-48, 48]) {
+        const wheel = mesh(GEO.cyl, darkWood, wx, 30, wz, 58, 10, 58, cart);
+        wheel.rotation.x = Math.PI / 2;
+      }
+      for (let j = 0; j < 7; j++)
+        mesh(GEO.ico2, mat(flowerCols[j % flowerCols.length], { rough: 0.7 }),
+          -54 + j * 18, 76, (j % 3 - 1) * 20, 22, 20, 22, cart, false);
+      box(darkWood, sx * 96, 42, -24, 58, 7, 7, cart).rotation.z = sx * 0.35;
+      box(darkWood, sx * 96, 42, 24, 58, 7, 7, cart).rotation.z = sx * 0.35;
+    }
+    // notice board by the spawn avenue + training dummies + two wells
+    { const [x, y] = P(205, 315);
+      const board = new THREE.Group(); board.position.set(x, 0, y); board.rotation.y = -0.35; g.add(board);
+      for (const sx of [-1, 1]) box(darkWood, sx * 58, 62, 0, 10, 124, 10, board);
+      box(wood, 0, 104, 0, 150, 92, 9, board);
+      box(mat(0xf2e8d2, { rough: 0.95 }), 0, 104, 6, 132, 74, 3, board, false);
+      const roof = hipRoof(176, 54, 38, new THREE.MeshStandardMaterial({
+        map: roofTex(king.roof, king.roofDark), roughness: 0.82 }));
+      roof.position.y = 152; board.add(roof);
+      const sign = textSprite('📜 لوحة القرية', { board: 'rgba(58,38,20,.94)', w: 190, size: 44 });
+      sign.position.set(0, 205, 12); board.add(sign); }
+    for (let i = 0; i < 3; i++) { const [x, y] = P(330 + i * 92, 700);
+      const d = new THREE.Group(); d.position.set(x, 0, y); d.rotation.y = -0.7; g.add(d);
+      mesh(GEO.cyl, darkWood, 0, 62, 0, 11, 124, 11, d);
+      box(wood, 0, 108, 0, 96, 10, 10, d);
+      const body = mesh(GEO.cyl, mat(0xd9b95c, { rough: 1 }), 0, 76, 0, 46, 82, 46, d);
+      body.castShadow = true;
+      mesh(GEO.sphere, mat(0xe9dcc2, { rough: 0.95 }), 0, 132, 0, 30, 32, 30, d); }
+    for (const sx of [-1, 1]) { const [x, y] = P(sx * 625, -345);
+      const well = new THREE.Group(); well.position.set(x, 0, y); g.add(well);
+      const ring = mesh(GEO.cyl, stoneMat, 0, 30, 0, 104, 60, 104, well); ring.castShadow = true;
+      const water = new THREE.Mesh(GEO.circle, new THREE.MeshStandardMaterial({
+        map: waterTex(), color: 0x2a8fd4, transparent: true, opacity: 0.9, roughness: 0.15 }));
+      water.rotation.x = -Math.PI / 2; water.position.y = 54; water.scale.set(88, 88, 1); well.add(water);
+      anim.waters.push(water.material);
+      for (const px of [-52, 52]) box(darkWood, px, 92, 0, 10, 150, 10, well);
+      const roof = hipRoof(150, 96, 44, new THREE.MeshStandardMaterial({
+        map: roofTex(king.roof, king.roofDark), roughness: 0.82 }));
+      roof.position.y = 168; well.add(roof);
+      mesh(GEO.cyl, darkWood, 0, 150, 0, 8, 112, 8, well).rotation.z = Math.PI / 2;
+      box(wood, 0, 104, 0, 30, 34, 30, well); }
+  }
+
   function buildStalls(map, king, g) {
-    const spots = [[-300, -300], [300, -300], [-330, 250], [330, 250]];
-    const cols = [king.color, '#2e6ea8', '#d9a51f', '#2f7a4a'];
+    const spots = [[-470, -150], [470, -150], [-470, 205], [470, 205], [-255, -520], [255, -520], [-430, 610], [430, 610]];
+    const k = map.village.r / 860;
+    const cols = [king.color, '#2e6ea8', '#d9a51f', '#2f7a4a', '#8a4aa8', '#c25a2a', '#2a8a7a', '#a83a5a'];
     spots.forEach(([ox, oy], i) => {
-      const x = map.safe.x + ox, y = map.safe.y + oy;
+      const x = map.safe.x + ox * k, y = map.safe.y + oy * k;
       const stall = new THREE.Group(); stall.position.set(x, 0, y);
       stall.rotation.y = Math.atan2(map.safe.x - x, map.safe.y - y);
       g.add(stall);
@@ -930,7 +1082,7 @@
       box(wood, 0, 20, 24, 120, 34, 8, stall);
       for (const sx of [-1, 1]) for (const sz of [-1, 1])
         box(mat(0x4a3420, { rough: 0.9 }), sx * 56, 62, sz * 28, 7, 124, 7, stall);
-      const awnTex = makeTex('stall:' + cols[i], 128, (gg, s) => {
+      const awnTex = makeTex('stall:' + cols[i], 256, (gg, s) => {
         for (let xx = 0; xx < s; xx += 32) { gg.fillStyle = (xx / 32) % 2 ? '#f2e8d2' : cols[i]; gg.fillRect(xx, 0, 32, s); }
       }, 3, 1);
       const awn = box(new THREE.MeshStandardMaterial({ map: awnTex, roughness: 0.9 }),
@@ -1124,7 +1276,7 @@
       if (map.buildings.length && Math.hypot(x - map.village.x, y - map.village.y) < map.village.r * 0.98) return false;
       if (Math.hypot(x - map.safe.x, y - map.safe.y) < map.safe.r + 90) return false;
       if (inWater(map, x, y, pad || 26)) return false;
-      if (Math.abs(x - map.village.x) < 105 || Math.abs(y - map.village.y) < 95) return false; // roads
+      if (Math.abs(x - map.village.x) < 132 || Math.abs(y - map.village.y) < 122) return false; // avenues
       for (const b of map.buildings)
         if (Math.abs(x - b.x) < b.w / 2 + 46 && Math.abs(y - b.y) < b.h / 2 + 46) return false;
       for (const s of map.stones || []) if (Math.hypot(x - s.x, y - s.y) < 120) return false;
@@ -1265,7 +1417,8 @@
       while (tufts.length < grassN && gGuard-- > 0) {
         const x = 50 + rnd() * (map.w - 100), y = 50 + rnd() * (map.h - 100);
         if (inWater(map, x, y, 6)) continue;
-        if (map.buildings.length && Math.hypot(x - map.safe.x, y - map.safe.y) < map.safe.r + 30) continue;
+        if (map.buildings.length && Math.hypot(x - map.safe.x, y - map.safe.y) < map.safe.r + 24) continue;
+        if (map.buildings.length && (Math.abs(x - map.village.x) < 118 || Math.abs(y - map.village.y) < 108)) continue;
         tufts.push({ x, y, v: rnd() });
       }
       for (const rot of [0, Math.PI / 2])
@@ -1277,7 +1430,7 @@
     }
     // plaza tree + field fences / hay bales outside the village
     if (map.buildings.length && !cave) {
-      const tx = map.safe.x - map.safe.r - 130, ty = map.safe.y - map.safe.r - 90;
+      const tx = map.village.x - map.village.r * 0.42, ty = map.village.y - map.village.r * 0.46;
       const trunk = mesh(GEO.cyl, trunkM, tx, 86, ty, 30, 172, 30, g);
       trunk.castShadow = true;
       const leafCols = [pal.leaf, pal.leaf2, pal.leaf3];
@@ -1391,6 +1544,12 @@
         sx * 27, 84, 0, 27, 21, 27, body);
       pad.castShadow = true;
       mesh(GEO.cone6, mat(0xf2c14e, { metal: 0.8, rough: 0.3 }), sx * 30, 96, 0, 9, 17, 9, body, false);
+    }
+    // extra detail: belt buckle, bracers and boot cuffs
+    mesh(GEO.ico2, mat(0xf2c14e, { metal: 0.8, rough: 0.3 }), 0, 52, 18, 12, 12, 6, body, false);
+    for (const sx of [-1, 1]) {
+      const bracer = mesh(GEO.cyl, trim, sx * 26, 48, 0, 17, 20, 17, body, false);
+      bracer.rotation.z = sx * 0.08;
     }
     // cape
     if (!o.npc) {
@@ -1637,6 +1796,22 @@
           box(darkM, sx * 24, 58 - i * 4, 22 - i * 30, 5, 34, 9, g, false).rotation.x = 0.2;
       }
       if (kind === 'boar') box(darkM, 0, 82, 8, 12, 22, 72, g, false);
+      // extra upscale creature detail: layered fur ridge, chest, teeth, claws
+      for (let i = 0; i < 7; i++) {
+        const spike = mesh(GEO.cone6, darkM, 0, 76 + Math.sin(i / 6 * Math.PI) * 10, 34 - i * 13,
+          13, 30, 13, g, false);
+        spike.rotation.x = -0.35;
+      }
+      mesh(GEO.ico2, darkM, 0, 42, 42, 38 * bulk, 40 * bulk, 34, g, false);
+      for (const sx of [-1, 1]) {
+        const fang = mesh(GEO.cone6, mat(0xf2e8d2, { rough: 0.55 }), sx * 8, -20, 40, 5.5, 18, 5.5, head, false);
+        fang.rotation.x = Math.PI;
+        for (const lz of [34, -34]) for (let c = -1; c <= 1; c++) {
+          const claw = mesh(GEO.cone6, mat(0xe9dcc2, { rough: 0.6 }),
+            sx * 18 * bulk + c * 7, 4, lz + 12, 4.5, 15, 4.5, g, false);
+          claw.rotation.x = Math.PI / 2.25;
+        }
+      }
       const tail = mesh(GEO.cone, darkM, 0, 62, -56, 15, 58, 15, g, false);
       tail.rotation.x = Math.PI - 0.55; parts.tail = tail;
       for (const [lx, lz] of [[-18, 34], [18, 34], [-18, -34], [18, -34]])
@@ -1666,6 +1841,11 @@
           const seg = box(i % 2 ? darkM : bodyM, sx * (36 + i * 40), 0, -i * 12,
             82, 4.5, kind === 'bird' ? 46 - i * 6 : 62 - i * 12, wing);
           seg.rotation.y = sx * i * 0.16;
+        }
+        if (kind === 'bird') for (let i = 0; i < 6; i++) {
+          const feather = box(i % 2 ? darkM : bodyM, sx * (58 + i * 27), -3, -18 - i * 7,
+            58, 3, 17, wing, false);
+          feather.rotation.y = sx * (0.22 + i * 0.07);
         }
         parts.wings.push(wing);
       }
@@ -1766,7 +1946,16 @@
         22, 46, 22, shards, false);
       sh.rotation.set(0.4, a, 0.3);
     }
-    const gl = glowSprite(0xb45cff, 330, 0.62); gl.position.y = 92; g.add(gl);
+    for (let i = 0; i < 9; i++) {
+      const a = i / 9 * TAU;
+      const shard = mesh(GEO.octa, cryM, Math.cos(a) * 76, 34 + (i % 3) * 17, Math.sin(a) * 76,
+        17, 52 + (i % 3) * 16, 17, g, false);
+      shard.rotation.set(Math.sin(a) * 0.42, a, Math.cos(a) * 0.42);
+      const rune = mesh(GEO.ico2, mat(0xe6ccff, { emissive: 0xb45cff, ei: 1.8, rough: 0.25 }),
+        Math.cos(a) * 96, 18, Math.sin(a) * 96, 10, 14, 10, g, false);
+      rune.rotation.y = a;
+    }
+    const gl = glowSprite(0xb45cff, 360, 0.55); gl.position.y = 92; g.add(gl);
     const ring = new THREE.Mesh(GEO.ring, new THREE.MeshBasicMaterial({
       color: 0xb45cff, transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide }));
     ring.rotation.x = -Math.PI / 2; ring.position.y = 5; ring.scale.set(210, 210, 1); g.add(ring);
@@ -2684,9 +2873,9 @@
       composer.setSize(innerWidth, innerHeight);
     }
     if (bloomPass) {
-      bloomPass.strength = quality() === 'ultra' ? 0.58 : 0.46;
-      bloomPass.radius = quality() === 'ultra' ? 0.62 : 0.5;
-      bloomPass.threshold = 0.74;
+      bloomPass.strength = quality() === 'ultra' ? 0.52 : 0.42;
+      bloomPass.radius = quality() === 'ultra' ? 0.58 : 0.48;
+      bloomPass.threshold = 0.78;
     }
     if (gradePass) {
       gradePass.uniforms.strength.value = q.grade;

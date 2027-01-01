@@ -196,7 +196,18 @@ function endWar() { if (!war.active) return; war.active = false;
     text: '⚔️ انتهت حرب الممالك! الفائز: ' + WORLD.KINGDOMS[war.winner].ar +
       ' (🔴' + Math.round(war.scores.red) + ' 🔵' + Math.round(war.scores.blue) + ' 🟡' + Math.round(war.scores.yellow) + ')' });
   saveNow(); }
+function outsideVillage(mapId, x, y) {
+  const map = WORLD.MAPS[mapId];
+  if (!map.buildings || !map.buildings.length) return { x, y };
+  const dx = x - map.village.x, dy = y - map.village.y, d = Math.hypot(dx, dy);
+  const min = map.village.r + 45;
+  if (d >= min) return { x, y };
+  const a = d > 1 ? Math.atan2(dy, dx) : 0;
+  return { x: Math.max(40, Math.min(map.w - 40, map.village.x + Math.cos(a) * min)),
+    y: Math.max(40, Math.min(map.h - 40, map.village.y + Math.sin(a) * min)) };
+}
 function spawnMonster(mapId, type, x, y, pack) {
+  const pos = outsideVillage(mapId, x, y); x = pos.x; y = pos.y;
   const t = WORLD.MONSTERS[type]; const lvl = irnd(t.lvl[0], t.lvl[1]);
   const m = { id: 'm' + (entitySeq++), kind: 'monster', type, map: mapId, x, y, homeX: x, homeY: y, lvl,
     maxHp: Math.round(t.hp * (1 + (lvl - t.lvl[0]) * 0.12)), hp: 0, atk: t.atk, def: t.def, speed: t.speed,
@@ -526,6 +537,7 @@ setInterval(() => {
       const d = Math.hypot(m.tx - m.x, m.ty - m.y); if (d > 8) { m.x += (m.tx - m.x) / d * speed * 0.35; m.y += (m.ty - m.y) / d * speed * 0.35; } }
     m.x = Math.max(30, Math.min(map.w - 30, m.x)); m.y = Math.max(30, Math.min(map.h - 30, m.y));
     if (inSafe(m.map, m.x, m.y)) { m.x = m.homeX; m.y = m.homeY; }
+    if (map.buildings.length && Math.hypot(m.x - map.village.x, m.y - map.village.y) < map.village.r + 18 && !m.target) { m.x = m.homeX; m.y = m.homeY; }
   }
   for (const p of players.values()) { const c = p.char, st = charStats(c);
     if (c.dead) { if (now - (c.deadAt || now) > 12000) { const map = WORLD.MAPS[c.map];
@@ -582,7 +594,7 @@ function findEntity(p, id) { // same-map only: no cross-map attacks
 }
 function teleportChar(p, mapId, x, y) { const c = p.char; c.map = mapId; c.x = x; c.y = y;
   p.moveBudget = 160; p.lastMoveAt = Date.now(); save(); }
-function nearBuilding(c, type) { const map = WORLD.MAPS[c.map]; return map.buildings.some(b => b.type === type && Math.hypot(c.x - b.x, c.y - (b.y + b.h / 2)) < 240); }
+function nearBuilding(c, type) { const map = WORLD.MAPS[c.map]; return map.buildings.some(b => b.type === type && Math.hypot(c.x - b.x, c.y - (b.y + b.h / 2)) < 285); }
 function nearAnyShop(c) { return ['blacksmith','warehouse','general','stable','potions','armor'].some(t => nearBuilding(c, t)); }
 function nearWater(c) { const map = WORLD.MAPS[c.map];
   return map.docks.some(d => Math.hypot(c.x - d.x, c.y - d.y) < 170) || map.waters.some(w => w.type !== 'river' && w.type !== 'waterfall' && Math.hypot(c.x - w.x, c.y - w.y) < Math.max(w.rx, w.ry) + 90); }

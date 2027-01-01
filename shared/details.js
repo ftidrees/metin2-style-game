@@ -67,9 +67,14 @@
   // NPCs present on a map: guide at plaza, one per service building, fisher at first dock.
   function npcsForMap(map) {
     if (!map || map.warGround || map.caveInterior) return [];
-    const out = [{ id: 'guide', x: map.safe.x + 60, y: map.safe.y - 40 }];
-    for (const b of map.buildings || []) if (NPC_ROLES[b.type])
-      out.push({ id: b.type, x: b.x + b.w / 2 - 30, y: b.y + b.h / 2 + 26 });
+    const out = [{ id: 'guide', x: map.safe.x + 95, y: map.safe.y - 65 }];
+    for (const b of map.buildings || []) if (NPC_ROLES[b.type]) {
+      // Stand in the street in front of the door, facing the plaza: reachable
+      // after the v3.2 district expansion and never buried inside the building.
+      const dx = map.safe.x - b.x, dy = map.safe.y - b.y, d = Math.hypot(dx, dy) || 1;
+      const front = Math.max(b.w, b.h) / 2 + 58;
+      out.push({ id: b.type, x: Math.round(b.x + dx / d * front), y: Math.round(b.y + dy / d * front) });
+    }
     if (map.docks && map.docks[0]) out.push({ id: 'fisher', x: map.docks[0].x + 70, y: map.docks[0].y + 10 });
     return out.map(n => Object.assign(n, { icon: NPC_ROLES[n.id].icon, role: NPC_ROLES[n.id].role,
       name: NPC_ROLES[n.id].names[map.kingdom || 'red'] || NPC_ROLES[n.id].role }));
@@ -77,25 +82,25 @@
 
   // ---------- named places (signposts + "entered area" toast + minimap labels) ----------
   const PLACES = {
-    map1: [ { ar: 'ساحة القرية الحمراء', x: 1300, y: 1300, r: 300 }, { ar: 'بحيرة الفجر', x: 430, y: 480, r: 330 },
+    map1: [ { ar: 'ساحة القرية الحمراء', x: 1300, y: 1300, r: 470 }, { ar: 'بحيرة الفجر', x: 430, y: 480, r: 330 },
       { ar: 'بحيرة الشلال', x: 2180, y: 560, r: 360 }, { ar: 'حقول الذئاب', x: 600, y: 600, r: 520 },
       { ar: 'مراعي الخنازير', x: 2000, y: 600, r: 520 }, { ar: 'غابة الدببة', x: 550, y: 1900, r: 560 },
       { ar: 'معسكر قطاع الطرق', x: 2050, y: 1850, r: 560 }, { ar: 'نهر الحقول', x: 1300, y: 2030, r: 420 } ],
-    map2: [ { ar: 'القرية الثانية', x: 1300, y: 2050, r: 330 }, { ar: 'ممر النمور', x: 1300, y: 1250, r: 620 },
+    map2: [ { ar: 'القرية الثانية', x: 1300, y: 1980, r: 430 }, { ar: 'ممر النمور', x: 1300, y: 1250, r: 620 },
       { ar: 'وكر زعيم القطاع', x: 2000, y: 700, r: 560 }, { ar: 'أرض العمالقة', x: 650, y: 550, r: 560 },
       { ar: 'مدخل الكهف', x: 1300, y: 260, r: 330 } ],
-    blue1: [ { ar: 'ساحة قرية الثلج', x: 1300, y: 1300, r: 300 }, { ar: 'البحيرة المتجمدة الغربية', x: 430, y: 480, r: 340 },
+    blue1: [ { ar: 'ساحة قرية الثلج', x: 1300, y: 1300, r: 470 }, { ar: 'البحيرة المتجمدة الغربية', x: 430, y: 480, r: 340 },
       { ar: 'البحيرة المتجمدة الشرقية', x: 2180, y: 560, r: 370 }, { ar: 'غابة ذئاب الثلج', x: 600, y: 600, r: 520 },
       { ar: 'مراعي الناب الجليدي', x: 2000, y: 600, r: 520 }, { ar: 'أرض الدببة القطبية', x: 550, y: 1900, r: 560 },
       { ar: 'معسكر قطاع الصقيع', x: 2050, y: 1850, r: 560 }, { ar: 'النهر المتجمد', x: 1300, y: 2030, r: 420 } ],
-    blue2: [ { ar: 'قرية الصنوبر', x: 1300, y: 2050, r: 330 }, { ar: 'ممر النمر الأبيض', x: 1300, y: 1250, r: 620 },
+    blue2: [ { ar: 'قرية الصنوبر', x: 1300, y: 1980, r: 430 }, { ar: 'ممر النمر الأبيض', x: 1300, y: 1250, r: 620 },
       { ar: 'وكر زعيم الصقيع', x: 2000, y: 700, r: 560 }, { ar: 'أرض العملاق الجليدي', x: 650, y: 550, r: 560 },
       { ar: 'مدخل كهف الجليد', x: 1300, y: 260, r: 330 } ],
-    yellow1: [ { ar: 'ساحة قرية الكثبان', x: 1300, y: 1300, r: 300 }, { ar: 'واحة النخيل الغربية', x: 430, y: 480, r: 340 },
+    yellow1: [ { ar: 'ساحة قرية الكثبان', x: 1300, y: 1300, r: 470 }, { ar: 'واحة النخيل الغربية', x: 430, y: 480, r: 340 },
       { ar: 'الواحة الكبيرة الشرقية', x: 2180, y: 560, r: 370 }, { ar: 'أرض ابن آوى', x: 600, y: 600, r: 520 },
       { ar: 'رمال العقارب', x: 2000, y: 600, r: 520 }, { ar: 'أرض الضباع', x: 550, y: 1900, r: 560 },
       { ar: 'معسكر قطاع الصحراء', x: 2050, y: 1850, r: 560 }, { ar: 'وادي الماء', x: 1300, y: 2030, r: 420 } ],
-    yellow2: [ { ar: 'قرية الواحة', x: 1300, y: 2050, r: 330 }, { ar: 'ممر أسد الكثبان', x: 1300, y: 1250, r: 620 },
+    yellow2: [ { ar: 'قرية الواحة', x: 1300, y: 1980, r: 430 }, { ar: 'ممر أسد الكثبان', x: 1300, y: 1250, r: 620 },
       { ar: 'وكر زعيم الكثبان', x: 2000, y: 700, r: 560 }, { ar: 'أرض العملاق الرملي', x: 650, y: 550, r: 560 },
       { ar: 'مدخل مغارة الكثبان', x: 1300, y: 260, r: 330 } ],
     cave_red: [ { ar: 'مدخل الكهف', x: 1000, y: 1780, r: 320 }, { ar: 'قاعة العناكب', x: 1000, y: 900, r: 620 },
