@@ -18,7 +18,7 @@
     if (params.get('3d') === '1') return true;
     return settings().render3d !== 'off';
   }
-  const api = window.THREE3D = { active: false, version: '3.2.0', ready: false,
+  const api = window.THREE3D = { active: false, version: '3.3.0', ready: false,
     project: () => null, cameraBasis: null, setEnabled: null, stats: () => ({}) };
   if (typeof THREE === 'undefined' || !window.WORLD) return;
 
@@ -667,6 +667,44 @@
     }
     return false;
   }
+  // Full-scale maps come from world3d.js; this adds the live pieces they share with
+  // the compact maps (campfires, portals, people) at the right ground height.
+  const gy = (x, y) => window.WORLD3D ? WORLD3D.groundY(WORLD.MAPS[currentMapId], x, y) : 0;
+  function buildScaledMap(map, g, king, pal) {
+    WORLD3D.build(map, { g, king, anim, tier: quality() === 'ultra' ? 'high' : quality(), waterTex, textSprite, makeFlag,
+      buildBuilding: (b, m) => buildBuilding(b, m, king, pal) });
+    const lift = o => { o.position.y = gy(o.position.x, o.position.z); g.add(o); return o; };
+    for (const f of map.campfires) lift(buildCampfire(f));
+    lift(buildPortal(map.portal, 0x7ab8ff, 1.7));
+    for (const t of map.travel) lift(buildPortal(t, t.to === 'war' ? 0xffb52e : 0xb45cff, 1.3));
+    for (const w of map.waters) if (w.type === 'waterfall') lift(buildWaterfall(w, map, pal)).scale.setScalar(1.9);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(map.safe.r, 3, 6, 160),
+      new THREE.MeshStandardMaterial({ color: 0xf2c14e, emissive: 0xa87a00, transparent: true, opacity: 0.45 }));
+    ring.rotation.x = Math.PI / 2; ring.position.set(map.safe.x, 3, map.safe.y); g.add(ring);
+    anim.safeRing = ring;
+    if (window.DETAILS) for (const n of DETAILS.npcsForMap(map)) {
+      const model = makeNpc(n, king);
+      model.rotation.y = n.face != null ? n.face : Math.atan2(map.spawn.x - n.x, map.spawn.y - n.y);
+      model.position.set(n.x, 0, n.y); lift(model);
+      anim.npcRefs.push({ data: n, group: model, baseY: 0 });
+    }
+    applyQuality();
+  }
+  // longer view, wider shadows and soft sky light on full-scale maps
+  let farK = 1, skyLight = null;
+  function setWorldScale(big) {
+    farK = big ? 3.1 : 1;
+    camera.far = big ? 15000 : 9000;
+    for (const o of [sky, stars]) o.scale.setScalar(farK);
+    cloudGroup.scale.setScalar(farK); sunSprite.scale.setScalar(620 * farK); moonSprite.scale.setScalar(300 * farK);
+    const c = sun.shadow.camera, half = big ? 1900 : 840;
+    c.left = c.bottom = -half; c.right = c.top = half; c.far = big ? 6000 : 4200; c.updateProjectionMatrix();
+    if (big && !skyLight && THREE.RoomEnvironment) {
+      const pm = new THREE.PMREMGenerator(renderer);
+      skyLight = pm.fromScene(new THREE.RoomEnvironment(), 0.04).texture; pm.dispose(); }
+    sun.shadow.bias = big ? -0.0006 : -0.00028; sun.shadow.normalBias = big ? 2.2 : 1.15;
+    scene.environment = big ? skyLight : null;
+  }
   function buildMap(mapId) {
     const map = WORLD.MAPS[mapId]; if (!map) return;
     if (mapGroup) { scene.remove(mapGroup); disposeGroup(mapGroup); }
@@ -682,6 +720,8 @@
     scene.add(g);
     currentMapId = mapId;
     const decoHigh = anim.decoHigh = new THREE.Group(); g.add(decoHigh);
+    setWorldScale(!!map.scaled);
+    if (map.scaled && window.WORLD3D) return buildScaledMap(map, g, king, pal);
 
     // ground + outer apron + distant mountains / border forest
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(map.w, map.h),
@@ -1993,7 +2033,7 @@
   }
   const projV = new THREE.Vector3();
   function project(x, y, h) {
-    projV.set(x, h || 0, y).project(camera);
+    projV.set(x, (h || 0) + gy(x, y), y).project(camera);
     if (projV.z > 1 || projV.z < -1) return null;
     return { x: (projV.x * 0.5 + 0.5) * innerWidth, y: (-projV.y * 0.5 + 0.5) * innerHeight,
       behind: projV.z > 1 };
@@ -2059,11 +2099,12 @@
   const tmpColor = new THREE.Color();
   function burst(x, y, z, color, n, speed, up, grav, life) {
     tmpColor.set(color);
+    const floor = gy(x, y);
     const count = Math.round(n * (quality() === 'low' ? 0.45 : quality() === 'medium' ? 0.7 : 1));
     for (let i = 0; i < count; i++) {
       if (particles3d.length >= PMAX) particles3d.shift();
       const a = Math.random() * TAU, r = (0.25 + Math.random() * 0.95) * (speed || 150);
-      particles3d.push({ x, y: z, z: y, // stored as world x, height, world y
+      particles3d.push({ x, y: z + floor, z: y, floor, // stored as world x, height, world y
         vx: Math.cos(a) * r, vy: (up == null ? 130 : up) * (0.35 + Math.random()),
         vz: Math.sin(a) * r, grav: grav == null ? 340 : grav,
         born: performance.now(), life: (life || 620) * (0.6 + Math.random() * 0.8),
@@ -2077,7 +2118,7 @@
       if (k >= 1) { particles3d.splice(i, 1); continue; }
       p.vy -= p.grav * dt;
       p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
-      if (p.y < 3) { p.y = 3; p.vy *= -0.35; }
+      if (p.y < p.floor + 3) { p.y = p.floor + 3; p.vy *= -0.35; }
       const fade = 1 - k;
       pPos[n * 3] = p.x; pPos[n * 3 + 1] = p.y; pPos[n * 3 + 2] = p.z;
       pCol[n * 3] = p.r * fade; pCol[n * 3 + 1] = p.g * fade; pCol[n * 3 + 2] = p.b * fade;
@@ -2090,7 +2131,9 @@
   const effects = [];
   function addEffect(obj, dur, update) {
     obj.userData.born = performance.now(); obj.userData.dur = dur;
-    scene.add(obj); effects.push({ obj, update });
+    const holder = new THREE.Group(); // effects animate from y = 0, the holder puts that on the ground
+    holder.position.y = gy(obj.position.x, obj.position.z);
+    holder.add(obj); scene.add(holder); effects.push({ obj, update });
     return obj;
   }
   function ringFx(x, y, color, r0, r1, dur, opacity) {
@@ -2118,7 +2161,7 @@
     for (let i = effects.length - 1; i >= 0; i--) {
       const e = effects[i], k = (now - e.obj.userData.born) / e.obj.userData.dur;
       if (k >= 1) {
-        scene.remove(e.obj); disposeGroup(e.obj); effects.splice(i, 1); continue;
+        scene.remove(e.obj.parent); disposeGroup(e.obj); effects.splice(i, 1); continue;
       }
       e.update(e.obj, k);
     }
@@ -2398,9 +2441,9 @@
       else if (dist > 2.4) rec.face = Math.atan2(dx, dy);
       rec.phase += dt * (3 + rec.moving * 8.5);
       const u = rec.group.userData;
-      rec.group.position.set(rec.x, 0, rec.z);
+      rec.group.position.set(rec.x, gy(rec.x, rec.z), rec.z);
       rec.group.rotation.y = rec.face;
-      rec.group.visible = distToMe(p.x, p.y) < 2100;
+      rec.group.visible = distToMe(p.x, p.y) < (map.scaled ? 4600 : 2100);
       if (p.dead) { u.humanGroup.rotation.x = -Math.PI / 2.15; u.humanGroup.position.y = u.humanY + 16; }
       else { u.humanGroup.rotation.x = 0; u.humanGroup.position.y = u.humanY; }
       animateHumanoid(u.human, rec, now, dt, !!(p.mounted || p.flyingMount));
@@ -2460,10 +2503,10 @@
       let lunge = 0;
       const atk = (now - rec.attackAt) / 460;
       if (rec.attackAt && atk < 1) lunge = Math.sin(atk * Math.PI) * 30;
-      rec.group.position.set(rec.x + Math.sin(rec.face) * lunge, hover, rec.z + Math.cos(rec.face) * lunge);
+      rec.group.position.set(rec.x + Math.sin(rec.face) * lunge, hover + gy(rec.x, rec.z), rec.z + Math.cos(rec.face) * lunge);
       rec.group.rotation.y = rec.face;
       const d = distToMe(m.x, m.y);
-      rec.group.visible = d < 1850;
+      rec.group.visible = d < (map.scaled ? { low: 2200, medium: 3100 }[quality()] || 3900 : 1850);
       const swing = Math.sin(rec.phase) * 0.66 * Math.max(rec.moving, m.aggro ? 0.35 : 0.05);
       (parts.legs || []).forEach((leg, i) => {
         if (leg.isGroup) leg.rotation.x = (i % 2 ? swing : -swing) * (parts.human ? 1 : 0.9);
@@ -2496,7 +2539,7 @@
       seenS.add(s.id);
       let rec = stones3d.get(s.id);
       if (!rec) { rec = newRec(makeStone(), s.x, s.y); stones3d.set(s.id, rec); }
-      rec.group.position.set(s.x, Math.sin(now / 620 + s.x) * 3, s.y);
+      rec.group.position.set(s.x, gy(s.x, s.y) + Math.sin(now / 620 + s.x) * 3, s.y);
       const parts = rec.group.userData.parts;
       parts.main.rotation.y += dt * 0.7;
       parts.shards.rotation.y -= dt * 1.5;
@@ -2505,7 +2548,7 @@
       const hitK = rec.hitAt ? 1 - (now - rec.hitAt) / 240 : 0;
       rec.group.scale.setScalar(hitK > 0 ? 1 + hitK * 0.08 : 1);
       const d = distToMe(s.x, s.y);
-      rec.group.visible = d < 1900;
+      rec.group.visible = d < (map.scaled ? 5200 : 1900);
       if (namesOn && d < labelDist)
         labelItems.push({ x: s.x, y: s.y, h: 196, dist: d,
           cls: target === s.id ? 'target3d' : '',
@@ -2523,7 +2566,7 @@
       seenD.add(dr.id);
       let rec = drops3d.get(dr.id);
       if (!rec) { rec = newRec(makeDrop(dr.rarity), dr.x, dr.y); drops3d.set(dr.id, rec); }
-      rec.group.position.set(dr.x, Math.sin(now / 420 + dr.x) * 6, dr.y);
+      rec.group.position.set(dr.x, gy(dr.x, dr.y) + Math.sin(now / 420 + dr.x) * 6, dr.y);
       rec.group.userData.parts.gem.rotation.y += dt * 2.6;
       const d = distToMe(dr.x, dr.y);
       rec.group.visible = d < 1500;
@@ -2561,7 +2604,7 @@
       targetRing.visible = true;
       const rec = monsters3d.get(target) || players3d.get(target) || stones3d.get(target);
       const tx = rec ? rec.x : tent.x, ty = rec ? rec.z : tent.y;
-      targetRing.position.set(tx, 7, ty);
+      targetRing.position.set(tx, gy(tx, ty) + 7, ty);
       const rr2 = tent.type && WORLD.MONSTERS[tent.type] && WORLD.MONSTERS[tent.type].boss ? 2.3
         : stones3d.has(target) ? 1.7 : 1;
       targetRing.scale.setScalar(rr2 * (1 + Math.sin(now / 220) * 0.07));
@@ -2574,7 +2617,9 @@
 
   // ---------- camera + input ----------
   let camYaw = 0, camPitch = 0.6, camDist = 580, lastManualCam = 0;
-  const camTarget = new THREE.Vector3(1300, 60, 1300);
+  const camTarget = new THREE.Vector3(WORLD.MAPS.map1.village.x, 60, WORLD.MAPS.map1.village.y);
+  let camLift = 0, camClear = 1; // extra height over walls, and how much of camDist is free of walls
+  const camMax = () => farK > 1 ? 1700 : 1150;
   api.cameraBasis = () => api.active ? {
     fx: -Math.sin(camYaw), fy: -Math.cos(camYaw),
     rx: Math.cos(camYaw), ry: -Math.sin(camYaw),
@@ -2600,14 +2645,14 @@
     if (pointers.size === 2) {
       const [a, b] = [...pointers.values()];
       const d = Math.hypot(a.x - b.x, a.y - b.y);
-      if (pinchDist) camDist = clamp(camDist * pinchDist / Math.max(20, d), 300, 1150);
+      if (pinchDist) camDist = clamp(camDist * pinchDist / Math.max(20, d), farK > 1 ? 230 : 300, camMax());
       pinchDist = d; dragMoved += 10; lastManualCam = performance.now();
       return;
     }
     dragMoved += Math.abs(dx) + Math.abs(dy);
     if (dragMoved > 7) {
       camYaw -= dx * 0.0054;
-      camPitch = clamp(camPitch + dy * 0.0038, 0.17, 1.28);
+      camPitch = clamp(camPitch + dy * 0.0038, farK > 1 ? 0.06 : 0.17, 1.28);
       lastManualCam = performance.now();
       camHint.style.opacity = '0';
     }
@@ -2629,6 +2674,8 @@
     // click-to-move: ray to ground plane
     const ndc = new THREE.Vector2(clientX / innerWidth * 2 - 1, -(clientY / innerHeight) * 2 + 1);
     const ray = new THREE.Raycaster(); ray.setFromCamera(ndc, camera);
+    const big = window.WORLD3D && WORLD.MAPS[me.map].scaled && WORLD3D.rayGround(WORLD.MAPS[me.map], ray.ray.origin, ray.ray.direction);
+    if (big) { mouseTarget = big; return; }
     const t = ray.ray.direction.y < -0.02 ? -ray.ray.origin.y / ray.ray.direction.y : 0;
     if (t > 0) {
       const map = WORLD.MAPS[me.map];
@@ -2650,7 +2697,7 @@
   });
   renderer.domElement.addEventListener('wheel', e => {
     e.preventDefault();
-    camDist = clamp(camDist * (e.deltaY > 0 ? 1.11 : 0.9), 300, 1150);
+    camDist = clamp(camDist * (e.deltaY > 0 ? 1.11 : 0.9), farK > 1 ? 230 : 300, camMax());
     lastManualCam = performance.now();
   }, { passive: false });
   function pollCameraPad(dt) {
@@ -2659,7 +2706,7 @@
     const rx = gp.axes[2] || 0, ry = gp.axes[3] || 0;
     if (Math.hypot(rx, ry) > 0.22) {
       camYaw -= rx * dt * 2.5;
-      camPitch = clamp(camPitch + ry * dt * 1.7, 0.17, 1.28);
+      camPitch = clamp(camPitch + ry * dt * 1.7, farK > 1 ? 0.06 : 0.17, 1.28);
       lastManualCam = performance.now();
       camHint.style.opacity = '0';
     }
@@ -2668,8 +2715,9 @@
     let focus;
     if (typeof me !== 'undefined' && me) {
       const rec = players3d.get(me.id);
-      focus = new THREE.Vector3(rec ? rec.x : me.x, 74 + (me.flyingMount ? 150 : me.mounted ? 70 : 0),
+      focus = new THREE.Vector3(rec ? rec.x : me.x, (farK > 1 ? 92 : 74) + (me.flyingMount ? 150 : me.mounted ? 70 : 0),
         rec ? rec.z : me.y);
+      focus.y += gy(focus.x, focus.z);
       // gentle follow-behind while moving, only if the player has not
       // touched the camera recently and the setting allows it
       if (settings().camFollow !== false && rec && rec.moving > 0.35 &&
@@ -2683,15 +2731,25 @@
     } else {
       // title backdrop: slow orbit over the Red Kingdom village
       const a = now / 26000;
-      focus = new THREE.Vector3(1300, 60, 1300);
-      camYaw = a; camPitch = 0.52; camDist = 880;
+      const v = WORLD.MAPS[currentMapId].village;
+      focus = new THREE.Vector3(v.x, farK > 1 ? 260 : 60, v.y);
+      camYaw = a; camPitch = farK > 1 ? 0.34 : 0.52; camDist = farK > 1 ? 2900 : 880;
     }
     camTarget.lerp(focus, 1 - Math.exp(-dt * 7));
-    const cp = Math.cos(camPitch), sp = Math.sin(camPitch);
-    camera.position.set(
-      camTarget.x + Math.sin(camYaw) * cp * camDist,
-      camTarget.y + sp * camDist,
-      camTarget.z + Math.cos(camYaw) * cp * camDist);
+    const spot = pitch => { const cp = Math.cos(pitch); return new THREE.Vector3(
+      camTarget.x + Math.sin(camYaw) * cp * camDist, camTarget.y + Math.sin(pitch) * camDist,
+      camTarget.z + Math.cos(camYaw) * cp * camDist); };
+    if (farK > 1 && window.WORLD3D && typeof me !== 'undefined' && me) {
+      // a wall behind the player: look over it from higher up, and only then move closer
+      const free = pitch => WORLD3D.clearView(WORLD.MAPS[currentMapId], camTarget, spot(pitch));
+      let lift = 0, open = free(camPitch);
+      for (const up of [0.3, 0.6, 0.9, 1.1]) { if (open > 0.6) break;
+        const f = free(Math.min(1.36, camPitch + up)); if (f > open + 0.1) { open = f; lift = up; } }
+      camLift = lerp(camLift, lift, 1 - Math.exp(-dt * 5));
+      const now2 = free(Math.min(1.36, camPitch + camLift));
+      camClear = now2 < camClear ? now2 : lerp(camClear, now2, 1 - Math.exp(-dt * 3));
+      camera.position.lerpVectors(camTarget, spot(Math.min(1.36, camPitch + camLift)), camClear);
+    } else camera.position.copy(spot(camPitch));
     if (typeof shakeMag !== 'undefined' && shakeMag > 0.05) {
       camera.position.x += (Math.random() - 0.5) * shakeMag * 1.7;
       camera.position.y += (Math.random() - 0.5) * shakeMag * 1.3;
@@ -2755,8 +2813,11 @@
       ? DETAILS.weatherFor(map.terrain, Date.now()) : null;
     const wKind = settings().weather === false || !weather || weather.id === 'clear' ? '' : weather.id;
     if (wKind !== weatherKind) buildWeather(wKind);
+    if (map.scaled && window.WORLD3D) WORLD3D.update(map, camTarget, scene.fog.color, now, clamp(clock.darkness * 1.5, 0, 1));
+    scene.environmentIntensity = 0.06 + dayK * 0.46;
     scene.fog.near = wKind === 'fog' || wKind === 'sandstorm' || wKind === 'blizzard' ? 460 : cave ? 560 : 1750;
     scene.fog.far = wKind === 'fog' ? 1900 : wKind === 'sandstorm' || wKind === 'blizzard' ? 2300 : cave ? 2500 : 5600;
+    if (map.scaled) { scene.fog.near *= 1.46; scene.fog.far *= 1.93; }
     hemi.intensity = cave ? 0.34 : 0.34 + dayK * 0.78;
     hemi.color.copy(skyUniforms.topColor.value).lerp(new THREE.Color(0xffffff), 0.45);
     hemi.groundColor.set(map.terrain === 'snow' ? 0xcfdcea : map.terrain === 'desert' ? 0xd9b878 : 0x5d7a44);
@@ -2773,9 +2834,9 @@
     moonLight.target.position.copy(focus);
     moonLight.intensity = cave ? 0.22 : clamp(-sunH, 0, 1) * 0.55;
     stars.material.opacity = cave ? 0 : clamp(-sunH * 2.2, 0, 0.95);
-    sunSprite.position.set(focus.x + Math.cos(sunA) * 3900, sunH * 3300 + 240, focus.z + 1700);
+    sunSprite.position.set(focus.x + Math.cos(sunA) * 3900 * farK, (sunH * 3300 + 240) * farK, focus.z + 1700 * farK);
     sunSprite.material.opacity = cave ? 0 : clamp(sunH * 3 + 0.55, 0, 0.95);
-    moonSprite.position.set(focus.x - Math.cos(sunA) * 3700, -sunH * 3000 + 420, focus.z - 1500);
+    moonSprite.position.set(focus.x - Math.cos(sunA) * 3700 * farK, (-sunH * 3000 + 420) * farK, focus.z - 1500 * farK);
     moonSprite.material.opacity = cave ? 0 : clamp(-sunH * 2.6, 0, 0.9);
     cloudGroup.visible = !cave;
     cloudGroup.position.set(focus.x + ((now / 260) % 900) - 450, 0, focus.z);
@@ -2875,7 +2936,7 @@
     if (bloomPass) {
       bloomPass.strength = quality() === 'ultra' ? 0.52 : 0.42;
       bloomPass.radius = quality() === 'ultra' ? 0.58 : 0.48;
-      bloomPass.threshold = 0.78;
+      bloomPass.threshold = farK > 1 ? 0.94 : 0.78; // sunlit plaster walls must not glow
     }
     if (gradePass) {
       gradePass.uniforms.strength.value = q.grade;
@@ -2953,6 +3014,7 @@
 
   // ---------- main loop ----------
   let lastT = performance.now(), lastQuality = quality(), lastBattery = settings().batterySaver;
+  let wasPlaying = false;
   function frame(now) {
     requestAnimationFrame(frame);
     if (!api.active) { lastT = now; return; }
@@ -2964,11 +3026,13 @@
       applyQuality();
     }
     const mapId = (typeof me !== 'undefined' && me) ? me.map : 'map1';
-    if (currentMapId !== mapId) {
-      buildMap(mapId);
-      clearEntities();
-      camYaw = 0; camPitch = 0.6;
-      if (typeof me !== 'undefined' && me) camTarget.set(me.x, 74, me.y);
+    const playing = typeof me !== 'undefined' && !!me;
+    if (currentMapId !== mapId || playing !== wasPlaying) { // new map, or stepping in from the title view
+      if (currentMapId !== mapId) { buildMap(mapId); clearEntities(); }
+      wasPlaying = playing;
+      const big = !!WORLD.MAPS[mapId].scaled;
+      camYaw = 0; camPitch = big ? 0.3 : 0.6; camDist = big ? 620 : 580; camClear = 1;
+      if (typeof me !== 'undefined' && me) camTarget.set(me.x, 74 + gy(me.x, me.y), me.y);
     }
     if (typeof fx !== 'undefined') for (const m of fx) {
       if (seenFx.has(m)) continue;
@@ -2986,6 +3050,8 @@
     else renderer.render(scene, camera);
   }
   buildMap('map1');
+  if (window.WORLD3D) WORLD3D.load().then(() => { // the village appears as soon as its models arrive
+    if (WORLD.MAPS[currentMapId].scaled) { buildMap(currentMapId); } });
   injectSettings();
   let injectTries = 0;
   const injectTimer = setInterval(() => {
@@ -2994,7 +3060,10 @@
   }, 700);
   setEnabled(wanted());
   api.ready = true;
-  api.debug = { buildMap, makeHumanoid, makeMonster, makeStone, makeHorse, quality, renderScale, Q,
-    renderer, scene, camera, composer: () => composer };
+  api.debug = { view: (yaw, pitch, dist, snap) => { camYaw = yaw; camPitch = pitch; camDist = dist; lastManualCam = performance.now();
+      if (snap && me) camTarget.set(me.x, 92 + gy(me.x, me.y), me.y); },
+    draw: () => composer && Q().bloom ? composer.render() : renderer.render(scene, camera), cam: () => camera.position.distanceTo(camTarget), scene,
+    buildMap, makeHumanoid, makeMonster, makeStone, makeHorse, quality, renderScale, Q,
+    renderer, camera, composer: () => composer };
   requestAnimationFrame(frame);
 })();

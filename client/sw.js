@@ -3,7 +3,8 @@
 // file, the browser installs the new worker, and it precaches fresh assets.
 const VERSION = '__GAME_VERSION__';
 const CACHE = 'three-kingdoms-' + VERSION;
-const ASSETS = ['/', '/index.html', '/style.css', '/details.css', '/game.js', '/details.js', '/steamdeck.js', '/steamdeck.css', '/oled.js', '/oled.css', '/graphics.js', '/graphics.css', '/three.min.js', '/three3d.js', '/three3d.css', '/manifest.webmanifest',
+const ASSETS = ['/', '/index.html', '/style.css', '/details.css', '/game.js', '/details.js', '/steamdeck.js', '/steamdeck.css', '/oled.js', '/oled.css', '/graphics.js', '/graphics.css', '/three.min.js', '/three3d.js', '/world3d.js', '/three3d.css', '/manifest.webmanifest',
+  '/assets/world/village.glb', '/assets/world/nature.glb', '/assets/world/bark-oak.webp', '/assets/world/bark-pine.webp', '/assets/world/leaf-oak.webp', '/assets/world/leaf-pine.webp',
   '/icon.svg', '/icon-192.png', '/icon-512.png', '/shared/world.js', '/shared/details.js', '/shared/version.js'];
 
 self.addEventListener('install', e => {

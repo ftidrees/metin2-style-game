@@ -70,7 +70,7 @@
     if (id === 'cook_1' && map.campfires[0]) return { x: map.campfires[0].x, y: map.campfires[0].y, ar: 'نار الطبخ' };
     if (id === 'stone_1' && state && state.stones[0]) return { x: state.stones[0].x, y: state.stones[0].y, ar: 'حجر متوهج' };
     if (id === 'talk_shops') { const b = map.buildings.find(b => b.type === 'blacksmith');
-      if (b) return { x: b.x, y: b.y, ar: 'الخدمات' }; }
+      if (b) { const door = WORLD.doorOf(b); return { x: door.x, y: door.y, ar: 'الخدمات' }; } }
     if (id === 'kill_5' || id === 'kill_25') { const g = map.gates[0];
       if (g) return { x: g.x, y: g.y, ar: 'برا القرية' }; }
     return null;

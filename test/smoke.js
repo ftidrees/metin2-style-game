@@ -12,6 +12,12 @@ async function api(p, body, token, adminToken, adminToken2) { const r = await fe
   headers: { 'Content-Type': 'application/json', 'x-token': token || '', 'x-admin-token': adminToken2 || adminToken || '' }, body: body ? JSON.stringify(body) : undefined });
   return { status: r.status, j: await r.json().catch(() => ({})) }; }
 const { GAME_VERSION } = require('../shared/version.js');
+// Places on the full-scale Red Kingdom map, read from the map itself.
+const WORLD = require('../shared/world.js'), RED = WORLD.MAPS.map1;
+const doorOf = type => WORLD.doorOf(RED.buildings.find(b => b.type === type));
+const PLAZA = RED.spawn, OUTSIDE = { x: RED.safe.x, y: RED.safe.y + RED.safe.r + 150 }; // on the south road, just past the safe ring
+const to = (x, y, map = 'map1') => ({ t: 'admin', action: 'teleport', map, x, y });
+const nearest = (list, c) => list.slice().sort((p, q) => Math.hypot(p.x - c.x, p.y - c.y) - Math.hypot(q.x - c.x, q.y - c.y))[0];
 class Client { constructor() { this.msgs = []; this.waiters = []; }
   connect(token, charId, clientVersion, adminToken) { return new Promise((res, rej) => { this.ws = new WebSocket('ws://127.0.0.1:' + PORT);
     this.ws.onopen = () => this.send({ t: 'join', token, charId, adminToken: adminToken || '', clientVersion: clientVersion || GAME_VERSION });
@@ -70,6 +76,8 @@ class Client { constructor() { this.msgs = []; this.waiters = []; }
   await Promise.all([C.moveTo(1300, 2420), D.moveTo(1300, 2420)]);
   C.send({ t: 'portal' }); D.send({ t: 'portal' }); await sleep(600);
   ok('portals return to blue1/yellow1', C.lastState().you.map === 'blue1' && D.lastState().you.map === 'yellow1');
+  const stale = new Client(), staleJoin = await stale.connect(a.j.token, ca.j.character.id, '3.2.0');
+  ok('a cached client from before the new map is asked to update', staleJoin.t === 'forceUpdate' && staleJoin.version === GAME_VERSION);
   const A = new Client(), B = new Client();
   await A.connect(a.j.token, ca.j.character.id); await B.connect(b.j.token, cb.j.character.id);
   const st = await A.waitFor(m => m.t === 'state' && m.players.length === 2);
@@ -87,14 +95,36 @@ class Client { constructor() { this.msgs = []; this.waiters = []; }
   A.send({ t: 'attack', target: cb.j.character.id });
   const safeMsg = await A.waitFor(m => m.t === 'event' && /دائرة الأمان/.test(m.text || ''));
   ok('PvP blocked inside safe ring', !!safeMsg);
+  // ---- full-scale Red Kingdom map (3.1.0) ----
+  ok('red map is real size: 250 m wide, halls several times taller than a character',
+    RED.w === 16000 && RED.scaled && RED.buildings.every(b => b.w >= 12 * WORLD.UNIT && b.door) &&
+    RED.solids.some(x => x.tall > 115 * 4) && WORLD.MAPS.blue1.w === 2600);
+  const reach = [RED.spawn, RED.portal, ...RED.travel, ...RED.docks, ...RED.campfires, ...RED.stones,
+    ...RED.buildings.map(WORLD.doorOf), ...RED.roads.flatMap(x => x.pts.map(([x2, y2]) => ({ x: x2, y: y2 })))];
+  ok('every door, dock, portal and road is free of walls',
+    reach.every(q => { const at = WORLD.collide(RED, q.x, q.y); return Math.hypot(at.x - q.x, at.y - q.y) < 1; }));
+  ok('each service can be used from its own door', ['blacksmith', 'warehouse', 'general', 'armor', 'potions', 'stable']
+    .every(type => RED.buildings.filter(b => Math.hypot(WORLD.doorOf(b).x - doorOf(type).x, WORLD.doorOf(b).y - doorOf(type).y) < 250).length === 1));
+  const smith = RED.buildings.find(b => b.type === 'blacksmith'), smithDoor = WORLD.doorOf(smith);
+  A.send(to(smithDoor.x + 60, smithDoor.y)); await sleep(350);
+  for (let i = 0; i < 9; i++) { const y = A.lastState().you; A.send({ t: 'move', x: y.x - 120, y: y.y }); await sleep(420); }
+  ok('server stops a player who walks into a wall', A.lastState().you.x >= smith.x + smith.h / 2 + 20 && A.lastState().you.x < smithDoor.x);
+  A.send(to(smith.x, smith.y)); await sleep(350);
+  const thrown = WORLD.collide(RED, A.lastState().you.x, A.lastState().you.y);
+  ok('nobody can be placed inside a building', Math.hypot(A.lastState().you.x - smith.x, A.lastState().you.y - smith.y) > 200 &&
+    Math.hypot(thrown.x - A.lastState().you.x, thrown.y - A.lastState().you.y) < 2);
+  A.send(to(PLAZA.x, PLAZA.y)); await sleep(350);
+  const seen = A.lastState().monsters, total = RED.spawns.reduce((n, sp) => n + sp.count, 0);
+  ok('only nearby monsters are sent on the big map (' + seen.length + ' of ' + total + ')', seen.length > 20 && seen.length < total &&
+    seen.every(m => m.aggro || (Math.abs(m.x - PLAZA.x) <= RED.view + 60 && Math.abs(m.y - PLAZA.y) <= RED.view + 60)));
+  ok('village square is clear of monsters', seen.every(m => Math.hypot(m.x - RED.village.x, m.y - RED.village.y) > RED.safe.r));
   // admin toggles hunger off/on + rates
   A.send({ t: 'admin', action: 'settings', hunger: false, xpRate: 2, dropRate: 2 }); await sleep(350);
   ok('admin hunger toggle + rates', A.lastState().settings.hunger === false && A.lastState().settings.xpRate === 2);
   A.send({ t: 'admin', action: 'settings', hunger: true, xpRate: 1, dropRate: 1 }); await sleep(300);
   // fight a monster outside village
-  const m0 = A.lastState().monsters.filter(m => Math.hypot(m.x - 1300, m.y - 1300) > 700)
-    .sort((p, q) => Math.hypot(p.x - 1300, p.y - 1420) - Math.hypot(q.x - 1300, q.y - 1420))[0];
-  await A.moveTo(m0.x, m0.y);
+  const m0 = nearest(A.lastState().monsters, PLAZA);
+  A.send(to(m0.x + 260, m0.y)); await sleep(350); // the packs are a long walk from the village now
   let hurt = false;
   for (let i = 0; i < 25 && !hurt; i++) { const cur = A.lastState().monsters.find(m => m.id === m0.id);
     if (!cur) { hurt = true; break; }
@@ -104,13 +134,13 @@ class Client { constructor() { this.msgs = []; this.waiters = []; }
   ok('monster damaged/killed by attacks', hurt);
   A.send({ t: 'skill', index: 0, x: A.lastState().you.x, y: A.lastState().you.y }); await sleep(400);
   ok('warrior skill cast accepted (mp spent or fx)', A.msgs.some(m => m.t === 'fx' && m.kind === 'skill'));
-  // fishing at south dock
-  await A.moveTo(1300, 1930); A.send({ t: 'fishStart' });
+  // fishing at the village pond
+  A.send(to(RED.docks[0].x, RED.docks[0].y)); await sleep(350); A.send({ t: 'fishStart' });
   await A.waitFor(m => m.t === 'event' && m.kind === 'fishBite', 8000);
   A.send({ t: 'fishCatch' }); await sleep(500);
   ok('fishing catch gives fish', A.lastState().you.inventory.some(i => i.kind === 'fish'));
   // portal to map2 and back via admin teleport
-  await A.moveTo(1300, 240); A.send({ t: 'portal' }); await sleep(500);
+  A.send(to(RED.portal.x + 90, RED.portal.y)); await sleep(350); A.send({ t: 'portal' }); await sleep(500);
   ok('portal to map2', A.lastState().you.map === 'map2' && A.lastState().monsters.length > 10);
   A.send({ t: 'admin', action: 'teleport', map: 'map1' }); await sleep(400);
   ok('admin teleport back to map1', A.lastState().you.map === 'map1');
@@ -150,7 +180,7 @@ class Client { constructor() { this.msgs = []; this.waiters = []; }
   const movedDist = Math.hypot(classClients.assassin.lastState().you.x - sx, classClients.assassin.lastState().you.y - sy);
   ok('speed hack flood bounded by time budget (' + Math.round(movedDist) + 'px)', movedDist < 450);
   // voice proximity: far/other-map target gets nothing, nearby gets signal
-  A.send({ t: 'admin', action: 'teleport', map: 'map1', x: 1300, y: 1420 }); await sleep(350);
+  A.send({ t: 'admin', action: 'teleport', map: 'map1', x: PLAZA.x, y: PLAZA.y }); await sleep(350);
   A.send({ t: 'voice', to: cc.j.character.id, data: { sdp: 'far' } });
   A.send({ t: 'voice', to: cb.j.character.id, data: { sdp: 'near' } });
   const voiceNear = await B.waitFor(m => m.t === 'voice' && m.data && m.data.sdp === 'near');
@@ -166,10 +196,10 @@ class Client { constructor() { this.msgs = []; this.waiters = []; }
     ok('cave exit back to ' + from, A.lastState().you.map === from);
   }
   // ---- stage: kingdom travel + war ----
-  A.send({ t: 'admin', action: 'teleport', map: 'map1', x: 900, y: 1080 }); await sleep(350);
+  A.send({ t: 'admin', action: 'teleport', map: 'map1', x: RED.travel[0].x, y: RED.travel[0].y }); await sleep(350);
   A.send({ t: 'travel', index: 0 }); await sleep(500);
   ok('direct travel red -> blue', A.lastState().you.map === 'blue1');
-  A.send({ t: 'admin', action: 'teleport', map: 'map1', x: 1300, y: 900 }); await sleep(350);
+  A.send({ t: 'admin', action: 'teleport', map: 'map1', x: RED.travel[2].x, y: RED.travel[2].y }); await sleep(350);
   A.send({ t: 'admin', action: 'warStart', minutes: 15 }); await sleep(300);
   A.send({ t: 'travel', index: 2 }); await sleep(500);
   ok('travel to war ground, war active', A.lastState().you.map === 'war' && A.lastState().war.active === true);
@@ -181,7 +211,7 @@ class Client { constructor() { this.msgs = []; this.waiters = []; }
   ok('war portal returns home kingdom', A.lastState().you.map === 'map1');
   // ---- stage: horse skills ----
   A.send({ t: 'admin', action: 'gold' }); await sleep(250);
-  A.send({ t: 'admin', action: 'teleport', map: 'map1', x: 1540, y: 1657 }); await sleep(350);
+  A.send({ t: 'admin', action: 'teleport', map: 'map1', x: doorOf('stable').x, y: doorOf('stable').y }); await sleep(350);
   A.send({ t: 'buyMount', id: 'brown' }); await sleep(400);
   ok('buy horse with skill', A.lastState().you.horse === 'brown' && !!A.lastState().you.horseProg);
   A.send({ t: 'mount', kind: 'horse' }); await sleep(350);
@@ -200,18 +230,20 @@ class Client { constructor() { this.msgs = []; this.waiters = []; }
   ok('unauthenticated WS closed by auth timeout', wsClosed === true);
   // ---- stage: combat feel (combo/crit/pack/boss telegraph/pvp/war reward) ----
   A.send({ t: 'mount', kind: 'horse' }); await sleep(300); // dismount if mounted
-  A.send({ t: 'admin', action: 'teleport', map: 'map1', x: 1300, y: 1420 }); await sleep(400);
-  const prey = A.lastState().monsters.filter(m => ['wolf','bear','boar'].includes(m.type))
-    .sort((p2, q2) => Math.hypot(p2.x - 1300, p2.y - 1420) - Math.hypot(q2.x - 1300, q2.y - 1420))[0];
+  A.send({ t: 'admin', action: 'teleport', map: 'map1', x: PLAZA.x, y: PLAZA.y }); await sleep(400);
+  const wolves = RED.spawns.find(sp => sp.type === 'wolf').area;
+  A.send(to(wolves[0], wolves[1])); await sleep(400);
+  const prey = nearest(A.lastState().monsters.filter(m => ['wolf','bear','boar'].includes(m.type)), A.lastState().you);
   const fxMark = A.msgs.length;
+  let aggroCount = 0; // counted during the fight: a whole pack can bring a low level character down
   for (let i = 0; i < 4; i++) { const cur = A.lastState().monsters.find(m => m.id === prey.id);
-    if (!cur) break; await A.moveTo(cur.x, cur.y); A.send({ t: 'attack', target: prey.id }); await sleep(700); }
+    if (!cur) break; await A.moveTo(cur.x, cur.y); A.send({ t: 'attack', target: prey.id }); await sleep(700);
+    aggroCount = Math.max(aggroCount, A.lastState().monsters.filter(m => m.aggro).length); }
   const comboFx = A.msgs.slice(fxMark).filter(m => m.t === 'fx' && m.kind === 'dmg' && m.id === prey.id);
   ok('combo chain grows on same target (max x' + Math.max(0, ...comboFx.map(m => m.combo || 0)) + ')',
     comboFx.length >= 2 && Math.max(...comboFx.map(m => m.combo || 0)) >= 2 &&
     comboFx.every(m => typeof m.crit === 'boolean'));
   await sleep(500);
-  const aggroCount = A.lastState().monsters.filter(m => m.aggro).length;
   ok('pack call-help aggros nearby monsters (' + aggroCount + ')', aggroCount >= 2);
   // boss telegraphed cast: enter red cave, hit boss, warning circle must appear
   A.send({ t: 'admin', action: 'teleport', map: 'cave_red', x: 1000, y: 420 }); await sleep(450);
@@ -220,27 +252,28 @@ class Client { constructor() { this.msgs = []; this.waiters = []; }
   if (boss) { await A.moveTo(boss.x, boss.y); A.send({ t: 'attack', target: boss.id }); }
   const warn = await A.waitFor(m => m.t === 'fx' && m.kind === 'bosswarn' && m.r > 0, 14000).catch(() => null);
   ok('boss telegraph warning before blast', !!warn);
-  A.send({ t: 'admin', action: 'teleport', map: 'map1', x: 1300, y: 850 }); await sleep(400);
+  A.send({ t: 'admin', action: 'teleport', map: 'map1', x: OUTSIDE.x, y: OUTSIDE.y }); await sleep(400);
   // PvP scaling + newbie protection outside safe ring / war
   for (let i = 0; i < 6; i++) A.send({ t: 'admin', action: 'level' });
   await sleep(350);
-  await B.moveTo(1300, 850); await sleep(400);
+  await B.moveTo(OUTSIDE.x, OUTSIDE.y); await sleep(400);
   // heal both in safe ring first (pack/boss may have hurt A), then step out together
-  A.send({ t: 'admin', action: 'teleport', map: 'map1', x: 1300, y: 1300 });
-  await B.moveTo(1300, 1300);
+  A.send({ t: 'admin', action: 'teleport', map: 'map1', x: PLAZA.x, y: PLAZA.y });
+  await B.moveTo(PLAZA.x, PLAZA.y);
   for (let i = 0; i < 30 && A.lastState().you.dead; i++) await sleep(500); // respawn wait
-  A.send({ t: 'admin', action: 'teleport', map: 'map1', x: 1300, y: 1300 }); await sleep(3000); // safe regen
-  await B.moveTo(1300, 850);
+  A.send({ t: 'admin', action: 'teleport', map: 'map1', x: PLAZA.x, y: PLAZA.y }); await sleep(3000); // safe regen
+  await B.moveTo(OUTSIDE.x, OUTSIDE.y);
   const bp0 = A.lastState().players.find(p2 => p2.id === cb.j.character.id);
   if (bp0) A.send({ t: 'admin', action: 'teleport', map: 'map1', x: bp0.x, y: bp0.y });
   await sleep(450);
   console.log('pvp diag A', A.lastState().you.hp, A.lastState().you.dead, A.lastState().you.x, A.lastState().you.y,
     'B', B.lastState().you.hp, B.lastState().you.dead, B.lastState().you.x, B.lastState().you.y, B.lastState().you.map);
-  const bHpBefore = B.lastState().you.hp, pvpMark = A.msgs.length;
+  const bHpBefore = B.lastState().you.hp, pvpMark = A.msgs.length, bMark = B.msgs.length;
   A.send({ t: 'attack', target: cb.j.character.id }); await sleep(700);
   const pvpFx = A.msgs.slice(pvpMark).find(m => m.t === 'fx' && m.kind === 'dmg' && m.pvp);
   ok('PvP scaled + newbie protected (dmg ' + (pvpFx && pvpFx.dmg) + ')',
-    !!pvpFx && pvpFx.dmg > 0 && pvpFx.dmg < 45 && B.lastState().you.hp < bHpBefore && !B.lastState().you.dead);
+    !!pvpFx && pvpFx.dmg > 0 && pvpFx.dmg < 45 && !B.lastState().you.dead &&
+    B.msgs.slice(bMark).some(m => m.t === 'state' && m.you.hp < bHpBefore)); // regeneration can refill a small hit within the wait
   // war kill reward: high level, opt-in war ground, kill pays gold+xp+score
   for (let i = 0; i < 24; i++) A.send({ t: 'admin', action: 'level' });
   await sleep(350);
@@ -260,7 +293,7 @@ class Client { constructor() { this.msgs = []; this.waiters = []; }
     A.lastState().you.gold > goldBeforeWar && A.lastState().war.scores.red >= 25 &&
     A.msgs.slice(warMark).some(m => m.t === 'event' && /مكافأة قتل بالحرب/.test(m.text || '')));
   A.send({ t: 'admin', action: 'warStop' }); await sleep(400);
-  A.send({ t: 'admin', action: 'teleport', map: 'map1', x: 1300, y: 1420 }); await sleep(400);
+  A.send({ t: 'admin', action: 'teleport', map: 'map1', x: PLAZA.x, y: PLAZA.y }); await sleep(400);
   // ---- talent trees ----
   const W = require('../shared/world.js');
   const treeOk = ['warrior', 'mage', 'assassin', 'archer', 'shaman'].every(cls => {
@@ -331,10 +364,8 @@ class Client { constructor() { this.msgs = []; this.waiters = []; }
   ok('warrior unequips weapon to inventory, unarmed state+fistAtk',
     A.lastState().you.unarmed === true && !A.lastState().you.equipment.weapon &&
     A.lastState().you.inventory.some(i => i.kind === 'weapon') && A.lastState().you.fistAtk > 40);
-  const um = A.lastState().monsters.filter(m => Math.hypot(m.x - 1300, m.y - 1300) > 700)
-    .sort((p, q) => Math.hypot(p.x - A.lastState().you.x, p.y - A.lastState().you.y) -
-      Math.hypot(q.x - A.lastState().you.x, q.y - A.lastState().you.y))[0];
-  await A.moveTo(um.x, um.y);
+  const um = nearest(A.lastState().monsters, A.lastState().you);
+  A.send(to(um.x + 200, um.y)); await sleep(350);
   const uMark = A.msgs.length; let punchFx = null, punchDmg = null;
   for (let i = 0; i < 12 && !punchDmg; i++) { const cur = A.lastState().monsters.find(m => m.id === um.id);
     if (!cur) break; await A.moveTo(cur.x, cur.y); A.send({ t: 'attack', target: um.id }); await sleep(650);
@@ -362,8 +393,8 @@ class Client { constructor() { this.msgs = []; this.waiters = []; }
   ok('range data: mage hand-cast range >> unarmed melee, dash long cd',
     W.SKILLS.mage[0].range > U.range * 3 && U.dash.distance > U.range && U.dash.cdMs >= 10000);
   A.send({ t: 'unequip', slot: 'weapon' }); await sleep(400);
-  A.send({ t: 'admin', action: 'teleport', map: 'map1', x: 1000, y: 850 }); await sleep(400);
-  await B.moveTo(1300, 850); await sleep(400);
+  A.send({ t: 'admin', action: 'teleport', map: 'map1', x: OUTSIDE.x - 300, y: OUTSIDE.y }); await sleep(400);
+  await B.moveTo(OUTSIDE.x, OUTSIDE.y); await sleep(400);
   const farDist = Math.hypot(A.lastState().you.x - B.lastState().you.x, A.lastState().you.y - B.lastState().you.y);
   const farMark = A.msgs.length;
   A.send({ t: 'attack', target: cb.j.character.id }); await sleep(550);
@@ -410,8 +441,8 @@ class Client { constructor() { this.msgs = []; this.waiters = []; }
     A.lastState().settings.goldRate === 1.5 && A.lastState().settings.marketTaxPct === 10 &&
     A.lastState().settings.marketListingFeePct === 2 && !!A.lastState().economyStats &&
     B.lastState().economyStats === null);
-  A.send({ t: 'admin', action: 'teleport', map: 'map1', x: 940, y: 1395 }); await sleep(400);
-  await B.moveTo(940, 1395); await sleep(400);
+  A.send({ t: 'admin', action: 'teleport', map: 'map1', x: doorOf('general').x, y: doorOf('general').y }); await sleep(400);
+  await B.moveTo(doorOf('general').x, doorOf('general').y); await sleep(400);
   const goldBeforeMarket = A.lastState().you.gold;
   A.send({ t: 'buy', shop: 'general', kind: 'potion_hp' }); await sleep(400);
   const potionStack = A.lastState().you.inventory.find(i => i.kind === 'potion_hp');
@@ -439,7 +470,7 @@ class Client { constructor() { this.msgs = []; this.waiters = []; }
   ok('NPC sell uses canonical low buyback value',
     rodSellValue === 37 && A.lastState().you.gold === goldBeforeNpcSell + rodSellValue &&
     !A.lastState().you.inventory.some(i => i.id === rod.id));
-  A.send({ t: 'admin', action: 'teleport', map: 'map1', x: 970, y: 1145 }); await sleep(400);
+  A.send({ t: 'admin', action: 'teleport', map: 'map1', x: doorOf('blacksmith').x, y: doorOf('blacksmith').y }); await sleep(400);
   const weaponBeforeUpgrade = A.lastState().you.equipment.weapon;
   const upgradeCost = W.upgradeCost(weaponBeforeUpgrade), goldBeforeUpgrade = A.lastState().you.gold;
   A.send({ t: 'upgrade' }); await sleep(500);
@@ -451,14 +482,14 @@ class Client { constructor() { this.msgs = []; this.waiters = []; }
   ok('repair sink restores durability',
     A.lastState().you.gold === goldBeforeRepair - repairCost &&
     A.lastState().you.equipment.weapon.durability === A.lastState().you.equipment.weapon.maxDurability);
-  A.send({ t: 'admin', action: 'teleport', map: 'map1', x: 1630, y: 1145 }); await sleep(400);
+  A.send({ t: 'admin', action: 'teleport', map: 'map1', x: doorOf('warehouse').x, y: doorOf('warehouse').y }); await sleep(400);
   const goldBeforeExpand = A.lastState().you.gold;
   A.send({ t: 'expandWarehouse' }); await sleep(500);
   ok('warehouse expansion sink + capacity',
     A.lastState().you.warehouseCapacity === 40 && A.lastState().you.gold === goldBeforeExpand - 250);
   // ---- update system ----
   const v0 = await api('/api/version');
-  ok('version endpoint public + asset hashes', v0.status === 200 && v0.j.version === '3.2.0' && !!v0.j.assets['/game.js']);
+  ok('version endpoint public + asset hashes', v0.status === 200 && v0.j.version === '3.3.0' && !!v0.j.assets['/game.js']);
   // ---- Steam Deck support ----
   ok('steam deck assets in version hashes', !!v0.j.assets['/steamdeck.js'] && !!v0.j.assets['/steamdeck.css']);
   const deckJs = await (await fetch(BASE + '/steamdeck.js')).text();
@@ -498,7 +529,7 @@ class Client { constructor() { this.msgs = []; this.waiters = []; }
     oledJs.includes('caveInterior') && oledJs.includes('campfires') &&
     oledJs.includes('state.stones') && oledJs.includes('destination-out') &&
     oledJs.includes('tv-4k') && oledJs.includes('1280') && oledJs.includes('800'));
-  // ---- graphics overhaul (3.0.0) ----
+  // ---- graphics overhaul (3.1.0) ----
   ok('graphics assets in version hashes', !!v0.j.assets['/graphics.js'] && !!v0.j.assets['/graphics.css']);
   const gfxJs = await (await fetch(BASE + '/graphics.js')).text();
   const gfxCss = await (await fetch(BASE + '/graphics.css')).text();
@@ -512,9 +543,20 @@ class Client { constructor() { this.msgs = []; this.waiters = []; }
     gfxCss.includes('min-width:1600px') && gfxCss.includes('#sideBtns') && gfxCss.includes('.orb'));
   ok('details/oled overlays aligned to zoom camera',
     detailsJs.includes('GRAPHICS') && detailsJs.includes('zoom') && oledJs.includes('GRAPHICS'));
-  // ---- real 3D client (3.0.0) ----
+  // ---- real 3D client (3.1.0) ----
   ok('3d assets in version hashes', !!v0.j.assets['/three.min.js'] &&
     !!v0.j.assets['/three3d.js'] && !!v0.j.assets['/three3d.css']);
+  const worldFiles = ['village.glb', 'nature.glb', 'bark-oak.webp', 'bark-pine.webp', 'leaf-oak.webp', 'leaf-pine.webp'];
+  const worldRes = await Promise.all(worldFiles.map(f => fetch(BASE + '/assets/world/' + f)));
+  const worldBytes = await Promise.all(worldRes.map(x => x.arrayBuffer()));
+  ok('3d world: models + textures served, hashed and light (' + (worldBytes.reduce((n, b2) => n + b2.byteLength, 0) / 1e6).toFixed(1) + ' MB)',
+    worldRes.every(x => x.status === 200) && Buffer.from(worldBytes[0]).toString('latin1', 0, 4) === 'glTF' &&
+    worldRes[2].headers.get('content-type').startsWith('image/webp') && worldFiles.every(f => !!v0.j.assets['/assets/world/' + f]) &&
+    worldBytes.reduce((n, b2) => n + b2.byteLength, 0) < 6e6);
+  const world3dJs = await (await fetch(BASE + '/world3d.js')).text();
+  ok('3d world: full-scale builder wired, same walls as the server, code-drawn fallback', homeHtml.includes('world3d.js') &&
+    homeHtml.indexOf('world3d.js') < homeHtml.indexOf('"three3d.js"') && gameJs.includes('WORLD.collide') &&
+    world3dJs.includes("api.state === 'failed'") && world3dJs.includes('groundY') && !/https?:\/\//.test(world3dJs));
   const threeJs = await (await fetch(BASE + '/three.min.js')).text();
   const three3dJs = await (await fetch(BASE + '/three3d.js')).text();
   const three3dCss = await (await fetch(BASE + '/three3d.css')).text();
@@ -554,7 +596,7 @@ class Client { constructor() { this.msgs = []; this.waiters = []; }
   // ---- expanded villages (3.2.0) ----
   const WV = require('../shared/world.js'), DV = require('../shared/details.js');
   const inBuilding = (m, x, y) => m.buildings.some(b => Math.abs(x - b.x) < b.w / 2 && Math.abs(y - b.y) < b.h / 2);
-  const starterIds = ['map1', 'blue1', 'yellow1'], secondIds = ['map2', 'blue2', 'yellow2'];
+  const starterIds = ['blue1', 'yellow1'] /* the red one is the full-scale map */, secondIds = ['map2', 'blue2', 'yellow2'];
   ok('expanded starter villages: r860 safe360, 18 buildings, in-bounds, stones outside',
     starterIds.every(id => { const m = WV.MAPS[id];
       return m.village.r === 860 && m.safe.r === 360 && m.buildings.length === 18 &&
@@ -571,27 +613,29 @@ class Client { constructor() { this.msgs = []; this.waiters = []; }
         !inBuilding(m, m.spawn.x, m.spawn.y) && !inBuilding(m, m.portal.x, m.portal.y); }));
   ok('village NPCs reachable: none inside a building footprint',
     starterIds.concat(secondIds).every(id => { const m = WV.MAPS[id];
-      return DV.npcsForMap(m).length >= 8 && DV.npcsForMap(m).every(n => !inBuilding(m, n.x, n.y)); }));
+      return DV.npcsForMap(m).length >= 8 && DV.npcsForMap(m).every(n => !inBuilding(m, n.x, n.y)); }) &&
+    // the full-scale red village has turned buildings: ask its real walls instead
+    DV.npcsForMap(RED).length >= 8 && DV.npcsForMap(RED).every(n => { const at = WV.collide(RED, n.x, n.y, 20); return Math.hypot(at.x - n.x, at.y - n.y) < 1; }));
   ok('extra upscale: districts builder + wider avenues + 1.45/1.9 render scale',
     three3dJs.includes('buildVillageDistricts') && three3dJs.includes('ss: 1.45') &&
     three3dJs.includes('ss: 1.9') && three3dJs.includes('maxPixels: 10500000') &&
     gfxJs.includes('224') && gfxJs.includes('map.safe.r'));
-  const pubNoAuth = await api('/api/admin/publish-update', { version: '3.2.0', notes: 'x' });
+  const pubNoAuth = await api('/api/admin/publish-update', { version: '3.4.0', notes: 'x' });
   ok('publish without login rejected', pubNoAuth.status === 401);
-  const pubNonAdmin = await api('/api/admin/publish-update', { version: '3.3.0', notes: 'x' }, b.j.token);
+  const pubNonAdmin = await api('/api/admin/publish-update', { version: '3.4.0', notes: 'x' }, b.j.token);
   ok('publish by non-admin rejected', pubNonAdmin.status === 403);
   const pubBad = await api('/api/admin/publish-update', { version: 'banana', notes: 'x' }, a.j.token);
-  const pubSame = await api('/api/admin/publish-update', { version: '3.2.0', notes: 'x' }, a.j.token);
+  const pubSame = await api('/api/admin/publish-update', { version: '3.3.0', notes: 'x' }, a.j.token);
   ok('publish invalid/not-higher version rejected', pubBad.status === 400 && pubSame.status === 400);
-  const pub = await api('/api/admin/publish-update', { version: '3.3.0', notes: 'تحديث اختبار' }, a.j.token);
-  ok('admin publishes update 3.3.0', pub.status === 200 && pub.j.update.version === '3.3.0');
-  const updMsg = await B.waitFor(m => m.t === 'update' && m.version === '3.3.0');
+  const pub = await api('/api/admin/publish-update', { version: '3.4.0', notes: 'تحديث اختبار' }, a.j.token);
+  ok('admin publishes update 3.4.0', pub.status === 200 && pub.j.update.version === '3.4.0');
+  const updMsg = await B.waitFor(m => m.t === 'update' && m.version === '3.4.0');
   ok('connected players notified of update via WS', updMsg.notes === 'تحديث اختبار');
   const v1 = await api('/api/version');
-  ok('version endpoint shows published update', v1.j.version === '3.3.0' && v1.j.notes === 'تحديث اختبار' && !!v1.j.publishedAt);
+  ok('version endpoint shows published update', v1.j.version === '3.4.0' && v1.j.notes === 'تحديث اختبار' && !!v1.j.publishedAt);
   const sw = await fetch(BASE + '/sw.js'); const swText = await sw.text();
   ok('service worker served with published version injected', sw.status === 200 &&
-    swText.includes("three-kingdoms-' + VERSION") && swText.includes("'3.3.0'") && !swText.includes('__GAME_VERSION__'));
+    swText.includes("three-kingdoms-' + VERSION") && swText.includes("'3.4.0'") && !swText.includes('__GAME_VERSION__'));
   const icon = await fetch(BASE + '/icon-192.png');
   const man = await (await fetch(BASE + '/manifest.webmanifest')).json();
   ok('PWA manifest + PNG icons served', icon.status === 200 && man.icons.some(i => i.sizes === '512x512'));
@@ -599,34 +643,34 @@ class Client { constructor() { this.msgs = []; this.waiters = []; }
   const updAcct = await api('/api/register', { user: 'updplayer', pass: 'pass123456' });
   const updChar = await api('/api/characters', { name: 'لاعب_التحديث', cls: 'warrior', gender: 'male' }, updAcct.j.token);
   const optClient = new Client();
-  const optJoin = await optClient.connect(updAcct.j.token, updChar.j.character.id, '3.2.0');
+  const optJoin = await optClient.connect(updAcct.j.token, updChar.j.character.id, '3.3.0');
   ok('optional update: client above floor (none) still enters', optJoin.t === 'joined' && v1.j.minVersion === null);
   optClient.ws.close(); await sleep(250);
-  const pubMinBad = await api('/api/admin/publish-update', { version: '3.4.0', notes: 'x', minVersion: 'banana' }, a.j.token);
-  const pubMinHigh = await api('/api/admin/publish-update', { version: '3.4.0', notes: 'x', minVersion: '3.5.0' }, a.j.token);
+  const pubMinBad = await api('/api/admin/publish-update', { version: '3.5.0', notes: 'x', minVersion: 'banana' }, a.j.token);
+  const pubMinHigh = await api('/api/admin/publish-update', { version: '3.5.0', notes: 'x', minVersion: '3.6.0' }, a.j.token);
   ok('publish invalid minVersion rejected', pubMinBad.status === 400 && pubMinHigh.status === 400);
-  const pubForced = await api('/api/admin/publish-update', { version: '3.4.0', notes: 'تحديث إجباري اختبار', minVersion: '3.3.0' }, a.j.token);
-  ok('admin publishes forced update 3.4.0 min 3.3.0', pubForced.status === 200 && pubForced.j.update.minVersion === '3.3.0');
-  const forcedMsg = await B.waitFor(m => m.t === 'update' && m.version === '3.4.0');
-  ok('connected players notified of forced update + minVersion', forcedMsg.minVersion === '3.3.0');
+  const pubForced = await api('/api/admin/publish-update', { version: '3.5.0', notes: 'تحديث إجباري اختبار', minVersion: '3.4.0' }, a.j.token);
+  ok('admin publishes forced update 3.5.0 min 3.4.0', pubForced.status === 200 && pubForced.j.update.minVersion === '3.4.0');
+  const forcedMsg = await B.waitFor(m => m.t === 'update' && m.version === '3.5.0');
+  ok('connected players notified of forced update + minVersion', forcedMsg.minVersion === '3.4.0');
   const vForced = await api('/api/version');
-  ok('version endpoint shows minVersion', vForced.j.version === '3.4.0' && vForced.j.minVersion === '3.3.0');
+  ok('version endpoint shows minVersion', vForced.j.version === '3.5.0' && vForced.j.minVersion === '3.4.0');
   const oldClient = new Client();
-  const oldJoin = await oldClient.connect(updAcct.j.token, updChar.j.character.id, '3.2.0');
+  const oldJoin = await oldClient.connect(updAcct.j.token, updChar.j.character.id, '3.3.0');
   ok('old client below minVersion rejected with forceUpdate', oldJoin.t === 'forceUpdate' &&
-    oldJoin.version === '3.4.0' && oldJoin.minVersion === '3.3.0' && oldJoin.notes === 'تحديث إجباري اختبار' &&
+    oldJoin.version === '3.5.0' && oldJoin.minVersion === '3.4.0' && oldJoin.notes === 'تحديث إجباري اختبار' &&
     !oldClient.msgs.some(m => m.t === 'joined'));
   const noVerClient = new Client();
   const noVerJoin = await noVerClient.connect(updAcct.j.token, updChar.j.character.id, 'banana');
   ok('client without valid version rejected when forced', noVerJoin.t === 'forceUpdate');
   const newClient = new Client();
-  const newJoin = await newClient.connect(updAcct.j.token, updChar.j.character.id, '3.4.0');
+  const newJoin = await newClient.connect(updAcct.j.token, updChar.j.character.id, '3.5.0');
   ok('updated client enters after forced update', newJoin.t === 'joined');
   newClient.ws.close(); await sleep(250);
   // details layer: NPCs, starter quests, titles, stats, clear errors
   const detAcct = await api('/api/register', { user: 'detailplayer', pass: 'pass123456' });
   const detChar = await api('/api/characters', { name: 'بطل_التفاصيل', cls: 'archer', gender: 'male' }, detAcct.j.token);
-  const DC = new Client(); await DC.connect(detAcct.j.token, detChar.j.character.id, '3.4.0'); // at forced version published above (floor 3.3.0)
+  const DC = new Client(); await DC.connect(detAcct.j.token, detChar.j.character.id, '3.5.0'); // at forced version published above (floor 3.4.0)
   const stDet = await DC.waitFor(m => m.t === 'state' && m.you.quest);
   ok('details: state has quest/title/lifetime/stats/serverTime',
     stDet.you.quest.current.id === 'talk_guide' && !!stDet.you.title &&
@@ -657,6 +701,11 @@ class Client { constructor() { this.msgs = []; this.waiters = []; }
   // persistence across restart
   const goldBefore = A.lastState().you.gold;
   A.ws.close(); B.ws.close(); C.ws.close(); D.ws.close(); Object.values(classClients).forEach(c => c.ws.close()); server.kill(); await sleep(600);
+  // a save from before the map was redrawn: positions belong to the old, smaller map
+  const oldSave = JSON.parse(fs.readFileSync(dbFile, 'utf8')); delete oldSave.mapRev;
+  const moved = oldSave.characters[ca.j.character.id], blueOld = oldSave.characters[cc.j.character.id];
+  Object.assign(moved, { map: 'map1', x: 1300, y: 1420 }); Object.assign(blueOld, { map: 'blue1', x: 1200, y: 1500 });
+  fs.writeFileSync(dbFile, JSON.stringify(oldSave));
   startServer(); await sleep(700);
   const relogin = await api('/api/login', { user: 'admin1', pass: 'pass123456' });
   const chars = await api('/api/characters', null, relogin.j.token);
@@ -665,10 +714,16 @@ class Client { constructor() { this.msgs = []; this.waiters = []; }
   const charsBlue = await api('/api/characters', null, reloginBlue.j.token);
   ok('blue character+kingdom persist after restart', charsBlue.j.characters.length === 1 && charsBlue.j.characters[0].kingdom === 'blue');
   const vAfter = await api('/api/version');
-  ok('published update + minVersion persist after restart', vAfter.j.version === '3.4.0' && vAfter.j.minVersion === '3.3.0');
-  const pubClear = await api('/api/admin/publish-update', { version: '3.5.0', notes: 'إلغاء الإجبار', minVersion: '0.0.0' }, relogin.j.token);
+  ok('published update + minVersion persist after restart', vAfter.j.version === '3.5.0' && vAfter.j.minVersion === '3.4.0');
+  const pubClear = await api('/api/admin/publish-update', { version: '3.6.0', notes: 'إلغاء الإجبار', minVersion: '0.0.0' }, relogin.j.token);
   const vClear = await api('/api/version');
   ok('admin can clear forced floor with minVersion 0.0.0', pubClear.status === 200 && vClear.j.minVersion === null);
+  const movedIn = new Client(), blueIn = new Client();
+  await movedIn.connect(relogin.j.token, chars.j.characters[0].id, GAME_VERSION); await blueIn.connect(reloginBlue.j.token, charsBlue.j.characters[0].id, GAME_VERSION);
+  const wokeUp = (await movedIn.waitFor(m => m.t === 'state')).you, stayed = (await blueIn.waitFor(m => m.t === 'state')).you;
+  ok('old saves wake up at the new red village, other maps keep their place', wokeUp.map === 'map1' && wokeUp.x === PLAZA.x && wokeUp.y === PLAZA.y &&
+    stayed.map === 'blue1' && stayed.x === 1200 && stayed.y === 1500);
+  movedIn.ws.close(); blueIn.ws.close(); await sleep(250);
   const A2 = new Client(); await A2.connect(relogin.j.token, chars.j.characters[0].id);
   const stEconAfter = await A2.waitFor(m => m.t === 'state' && m.economyStats);
   ok('attributes persist after restart', stEconAfter.you.attrs.vit === 2 && stEconAfter.you.attrSpent === 2);
@@ -704,8 +759,8 @@ class Client { constructor() { this.msgs = []; this.waiters = []; }
   const admLoginWrong = await api('/api/admin/login', { user: 'owneradmin', pass: 'wrongpass12345' });
   const admLogin = await api('/api/admin/login', { user: 'owneradmin', pass: 'ownerpass12345' });
   ok('admin login wrong rejected, correct accepted', admLoginWrong.status === 401 && admLogin.status === 200 && !!admLogin.j.adminToken);
-  const admPub = await api('/api/admin/publish-update', { version: '3.6.0', notes: 'نشر بحساب المدير' }, null, admLogin.j.adminToken);
-  ok('publish with admin account session only', admPub.status === 200 && admPub.j.update.version === '3.6.0');
+  const admPub = await api('/api/admin/publish-update', { version: '3.7.0', notes: 'نشر بحساب المدير' }, null, admLogin.j.adminToken);
+  ok('publish with admin account session only', admPub.status === 200 && admPub.j.update.version === '3.7.0');
   const homeAdm = await (await fetch(BASE + '/')).text();
   ok('admin tool UI served (setup/login/change-password)',
     homeAdm.includes('id="adminTool"') && homeAdm.includes('id="adminSetupBtn"') &&
